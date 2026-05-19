@@ -1,4 +1,4 @@
-## Unreleased
+## 1.5.0
 
 - **New:** Chance mode. `SharedUpgradesChanceMode` decides how the share chance is rolled. `PerPlayer` (default) rolls separately for each teammate, the way it always has. `PerDistribution` rolls once per purchase - the whole team gets the upgrade or nobody does. Late join respects the mode: under `PerDistribution` a joiner catches straight up to the team's totals instead of re-rolling per level.
 
