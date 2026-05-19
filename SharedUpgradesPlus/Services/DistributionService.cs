@@ -41,8 +41,18 @@ namespace SharedUpgradesPlus.Services
             string? upgradeSuffix = isVanilla ? new Upgrade(upgradeKey).CleanName : null;
             var allPlayers = SemiFunc.PlayerGetAll();
             int chance = ConfigService.SharedUpgradesChancePercentage();
+            bool perDistribution = ConfigService.IsPerDistributionChance();
 
-            SharedUpgradesPlus.LogVerbose($"[Distribute] {upgradeKey} (+{difference}): {allPlayers.Count} player(s), limit={upgradeLimit}, chance={chance}%");
+            SharedUpgradesPlus.LogVerbose($"[Distribute] {upgradeKey} (+{difference}): {allPlayers.Count} player(s), limit={upgradeLimit}, chance={chance}%, mode={(perDistribution ? "PerDistribution" : "PerPlayer")}");
+
+            // One roll for the whole share, not one per teammate. The buyer keeps their
+            // own purchase even when it fails, so the heal still has to run before we bail.
+            if (perDistribution && !ConfigService.RollSharedUpgradesChance())
+            {
+                SharedUpgradesPlus.LogAlways($"[Distribute] {upgradeKey}: distribution roll failed ({chance}%), nobody receives it.");
+                HealBuyer(context, upgradeKey, difference);
+                return;
+            }
 
             EnterDistributing();
             int sent = 0;
@@ -71,7 +81,7 @@ namespace SharedUpgradesPlus.Services
                         continue;
                     }
 
-                    if (!ConfigService.RollSharedUpgradesChance())
+                    if (!perDistribution && !ConfigService.RollSharedUpgradesChance())
                     {
                         SharedUpgradesPlus.LogInfo($"[Distribute]   {player.playerName} roll failed ({chance}%), skipping.");
                         skipped++;

@@ -50,6 +50,11 @@ namespace SharedUpgradesPlus.Services
             return Roll(PluginConfig.SharedUpgradeChance.Value);
         }
 
+        public static bool IsPerDistributionChance()
+        {
+            return PluginConfig.SharedUpgradeChanceMode.Value == Configuration.ChanceMode.PerDistribution;
+        }
+
         private static bool Roll(int chance)
         {
             return UnityEngine.Random.Range(0, 100) < chance;

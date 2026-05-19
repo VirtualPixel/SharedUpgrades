@@ -1,3 +1,9 @@
+## Unreleased
+
+- **New:** Chance mode. `SharedUpgradesChanceMode` decides how the share chance is rolled. `PerPlayer` (default) rolls separately for each teammate, the way it always has. `PerDistribution` rolls once per purchase - the whole team gets the upgrade or nobody does. Late join respects the mode: under `PerDistribution` a joiner catches straight up to the team's totals instead of re-rolling per level.
+
+---
+
 ## 1.4.3
 
 - **Fixed:** Modded upgrades from MoreUpgrades 1.6.9, and anything else on REPOLib 4.x, stopped being shared. REPOLib 4.0 moved upgrade sync off `PunManager.UpdateStatRPC` onto its own `NetworkedEvent`, so the old `UpdateStatRPC` postfix never fired. Detection now hooks `PlayerUpgrade.SetLevel` and `ApplyUpgrade` reflectively, which catches the new path on the host and every other client.

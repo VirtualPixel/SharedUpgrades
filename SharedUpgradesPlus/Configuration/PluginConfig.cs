@@ -9,10 +9,17 @@ namespace SharedUpgradesPlus.Configuration
         Verbose = 2
     }
 
+    public enum ChanceMode
+    {
+        PerPlayer = 0,
+        PerDistribution = 1
+    }
+
     internal static class PluginConfig
     {
         public static ConfigEntry<bool> EnableSharedUpgrades = null!;
         public static ConfigEntry<int> SharedUpgradeChance = null!;
+        public static ConfigEntry<ChanceMode> SharedUpgradeChanceMode = null!;
         public static ConfigEntry<bool> EnableLateJoinSync = null!;
         public static ConfigEntry<bool> EnableModdedUpgrades = null!;
         public static ConfigEntry<bool> EnableSharedUpgradeHeal = null!;
@@ -39,6 +46,13 @@ namespace SharedUpgradesPlus.Configuration
                     "Chance per upgrade level to be shared with each player",
                     new AcceptableValueRange<int>(0, 100)
                 )
+            );
+
+            SharedUpgradeChanceMode = config.Bind<ChanceMode>(
+                "General",
+                "SharedUpgradesChanceMode",
+                ChanceMode.PerPlayer,
+                "How the share chance is rolled. PerPlayer rolls separately for each teammate, so the team spreads out. PerDistribution rolls once per purchase - the whole team gets the upgrade or nobody does."
             );
 
             EnableLateJoinSync = config.Bind<bool>(
