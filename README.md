@@ -25,7 +25,7 @@ Share upgrades with your whole team in R.E.P.O.
 |---|---|---|
 | Enable Shared Upgrades | `true` | Enable or disable all upgrade sharing |
 | Shared Upgrades Chance | `100` | % chance per upgrade level to be shared with each player |
-| Shared Upgrades Chance Mode | `PerPlayer` | `PerPlayer` rolls the chance per teammate; `PerDistribution` rolls once per purchase, so the whole team gets the upgrade or nobody does |
+| Shared Upgrades Chance Mode | `Each player`, `Whole team` | Roll the share chance per teammate, or once per purchase so the whole team gets the upgrade or nobody does |
 | Late Join Sync | `true` | Sync upgrades to players who join mid-run |
 | Enable Modded Upgrades | `true` | Sync upgrades added by other mods |
 | Log Level | `Off`, `Debug`, `Verbose` | Verbosity of logging within the terminal |

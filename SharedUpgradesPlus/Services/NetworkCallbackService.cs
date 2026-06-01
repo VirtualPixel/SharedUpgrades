@@ -23,7 +23,7 @@ namespace SharedUpgradesPlus.Services
             }
             catch (Exception e)
             {
-                SharedUpgradesPlus.Logger.LogError($"Couldn't set room properties: {e.Message}");
+                SharedUpgradesPlus.Logger.LogWarning($"Couldn't set room properties: {e.Message}");
             }
         }
 

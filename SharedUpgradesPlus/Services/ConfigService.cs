@@ -50,9 +50,9 @@ namespace SharedUpgradesPlus.Services
             return Roll(PluginConfig.SharedUpgradeChance.Value);
         }
 
-        public static bool IsPerDistributionChance()
+        public static bool IsWholeTeamChance()
         {
-            return PluginConfig.SharedUpgradeChanceMode.Value == Configuration.ChanceMode.PerDistribution;
+            return PluginConfig.SharedUpgradeChanceMode.Value == PluginConfig.ChanceWholeTeam;
         }
 
         private static bool Roll(int chance)

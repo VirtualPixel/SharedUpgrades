@@ -114,9 +114,9 @@ namespace SharedUpgradesPlus.Services
             int chance = ConfigService.SharedUpgradesChancePercentage();
             if (chance >= 100 || value <= 0) return value;
 
-            // PerDistribution keeps the whole team in lockstep, so a joiner just
-            // catches up to the team total - no per-level dice to reconstruct.
-            if (ConfigService.IsPerDistributionChance()) return value;
+            // Whole team mode keeps everyone in lockstep, so a joiner just catches
+            // up to the team total - no per-level dice to reconstruct.
+            if (ConfigService.IsWholeTeamChance()) return value;
 
             int simulatedValue = 0;
             for (int i = 0; i < value; i++)

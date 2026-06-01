@@ -9,17 +9,14 @@ namespace SharedUpgradesPlus.Configuration
         Verbose = 2
     }
 
-    public enum ChanceMode
-    {
-        PerPlayer = 0,
-        PerDistribution = 1
-    }
-
     internal static class PluginConfig
     {
+        public const string ChanceEachPlayer = "Each player";
+        public const string ChanceWholeTeam = "Whole team";
+
         public static ConfigEntry<bool> EnableSharedUpgrades = null!;
         public static ConfigEntry<int> SharedUpgradeChance = null!;
-        public static ConfigEntry<ChanceMode> SharedUpgradeChanceMode = null!;
+        public static ConfigEntry<string> SharedUpgradeChanceMode = null!;
         public static ConfigEntry<bool> EnableLateJoinSync = null!;
         public static ConfigEntry<bool> EnableModdedUpgrades = null!;
         public static ConfigEntry<bool> EnableSharedUpgradeHeal = null!;
@@ -48,11 +45,14 @@ namespace SharedUpgradesPlus.Configuration
                 )
             );
 
-            SharedUpgradeChanceMode = config.Bind<ChanceMode>(
+            SharedUpgradeChanceMode = config.Bind(
                 "General",
                 "SharedUpgradesChanceMode",
-                ChanceMode.PerPlayer,
-                "How the share chance is rolled. PerPlayer rolls separately for each teammate, so the team spreads out. PerDistribution rolls once per purchase - the whole team gets the upgrade or nobody does."
+                ChanceEachPlayer,
+                new ConfigDescription(
+                    "How the share chance is rolled. 'Each player' rolls separately for every teammate, so the team spreads out. 'Whole team' rolls once per purchase, so the whole team gets the upgrade or nobody does.",
+                    new AcceptableValueList<string>(ChanceEachPlayer, ChanceWholeTeam)
+                )
             );
 
             EnableLateJoinSync = config.Bind<bool>(
