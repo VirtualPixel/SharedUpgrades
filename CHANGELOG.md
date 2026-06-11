@@ -1,8 +1,8 @@
 ## 1.5.1
 
 - **Attention:** Chance mode. If you changed the `SharedUpgradesChanceMode` setting, in this update you will need to change the setting again. 
+- **New:** MoreUpgrades double-share avoidance. MoreUpgrades can team-share its own upgrades (its per-upgrade `Allow Team Upgrades` / `Sync Host Upgrades` toggles). When it does, we now leave those upgrades to it instead of sharing them a second time. On by default; `AvoidMoreUpgradesDoubleShare` turns it off if you really want double.
 - **Added** Herobrine added himself.
--
 
 ---
 

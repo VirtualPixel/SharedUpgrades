@@ -20,6 +20,11 @@ namespace SharedUpgradesPlus.Services
             return PluginConfig.EnableSharedUpgrades.Value;
         }
 
+        public static bool IsAvoidMoreUpgradesDoubleShareEnabled()
+        {
+            return PluginConfig.AvoidMoreUpgradesDoubleShare.Value;
+        }
+
         public static bool IsModdedUpgradesEnabled()
         {
             return PluginConfig.EnableModdedUpgrades.Value;

@@ -25,6 +25,7 @@ namespace SharedUpgradesPlus.Services
             vanillaUpgrades.UnionWith(result.Vanilla.Select(MakeUpgradeFromKey));
             moddedUpgrades.UnionWith(result.Modded.Select(MakeUpgradeFromKey));
 
+            CompatibilityService.InvalidateCache();
             SharedUpgradesPlus.Logger.LogInfo($"Discovered {vanillaUpgrades.Count} vanilla and {moddedUpgrades.Count} modded upgrade(s).");
 
             if (result.Vanilla.Count > 0)

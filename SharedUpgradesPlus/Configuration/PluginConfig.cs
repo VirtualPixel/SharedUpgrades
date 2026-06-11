@@ -19,6 +19,7 @@ namespace SharedUpgradesPlus.Configuration
         public static ConfigEntry<string> SharedUpgradeChanceMode = null!;
         public static ConfigEntry<bool> EnableLateJoinSync = null!;
         public static ConfigEntry<bool> EnableModdedUpgrades = null!;
+        public static ConfigEntry<bool> AvoidMoreUpgradesDoubleShare = null!;
         public static ConfigEntry<bool> EnableSharedUpgradeHeal = null!;
         public static ConfigEntry<bool> EnableShareNotification = null!;
         public static ConfigEntry<VerbosityLevel> LoggingLevel = null!;
@@ -67,6 +68,13 @@ namespace SharedUpgradesPlus.Configuration
                 "EnableModdedUpgrades",
                 true,
                 "Sync upgrades added by other mods"
+            );
+
+            AvoidMoreUpgradesDoubleShare = config.Bind<bool>(
+                "General",
+                "AvoidMoreUpgradesDoubleShare",
+                true,
+                "When MoreUpgrades is set to team-share one of its own upgrades (its per-upgrade 'Allow Team Upgrades' or 'Sync Host Upgrades' toggles), skip sharing that upgrade here so the team doesn't get it twice"
             );
 
             EnableSharedUpgradeHeal = config.Bind<bool>(

@@ -13,6 +13,9 @@ namespace SharedUpgradesPlus.Services
     // warnings on cold start when REPOLib's shape moves between releases.
     internal static class RepoLibInterop
     {
+        // If the game ever renames this prefix, REPOLib's Upgrades API (read in
+        // DiscoveryService) is the authoritative source; this constant is the
+        // fast path.
         private const string KeyPrefix = "playerUpgrade";
 
         private const BindingFlags MemberFlags =

@@ -37,6 +37,11 @@ namespace SharedUpgradesPlus.Services
                 SharedUpgradesPlus.LogInfo($"[Distribute] {upgradeKey} is disabled in config, skipping.");
                 return;
             }
+            if (!isVanilla && CompatibilityService.IsSharedByMoreUpgrades(upgradeKey))
+            {
+                SharedUpgradesPlus.LogInfo($"[Distribute] {upgradeKey}: MoreUpgrades already team-shares it, skipping to avoid a double apply.");
+                return;
+            }
 
             string? upgradeSuffix = isVanilla ? new Upgrade(upgradeKey).CleanName : null;
             var allPlayers = SemiFunc.PlayerGetAll();
