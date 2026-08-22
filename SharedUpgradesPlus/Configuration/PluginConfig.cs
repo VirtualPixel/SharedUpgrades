@@ -20,6 +20,8 @@ namespace SharedUpgradesPlus.Configuration
         public static ConfigEntry<bool> EnableLateJoinSync = null!;
         public static ConfigEntry<bool> EnableModdedUpgrades = null!;
         public static ConfigEntry<bool> AvoidMoreUpgradesDoubleShare = null!;
+        public static ConfigEntry<bool> ScalePriceWithSharing = null!;
+        public static ConfigEntry<int> PricePerExtraCopy = null!;
         public static ConfigEntry<bool> EnableSharedUpgradeHeal = null!;
         public static ConfigEntry<bool> EnableShareNotification = null!;
         public static ConfigEntry<VerbosityLevel> LoggingLevel = null!;
@@ -75,6 +77,23 @@ namespace SharedUpgradesPlus.Configuration
                 "AvoidMoreUpgradesDoubleShare",
                 true,
                 "When MoreUpgrades is set to team-share one of its own upgrades (its per-upgrade 'Allow Team Upgrades' or 'Sync Host Upgrades' toggles), skip sharing that upgrade here so the team doesn't get it twice"
+            );
+
+            ScalePriceWithSharing = config.Bind<bool>(
+                "General",
+                "ScalePriceWithSharing",
+                false,
+                "Charge for the copies. One purchase kits out the whole team, so the shop price of an upgrade goes up by how many teammates would receive it. Off by default, prices stay vanilla"
+            );
+
+            PricePerExtraCopy = config.Bind<int>(
+                "General",
+                "PricePerExtraCopy",
+                100,
+                new ConfigDescription(
+                    "Percent of the base price added per teammate who would receive the upgrade. 100 means an upgrade going out to three teammates costs four times base. Only used when ScalePriceWithSharing is on",
+                    new AcceptableValueRange<int>(0, 300)
+                )
             );
 
             EnableSharedUpgradeHeal = config.Bind<bool>(

@@ -25,6 +25,16 @@ namespace SharedUpgradesPlus.Services
             return PluginConfig.AvoidMoreUpgradesDoubleShare.Value;
         }
 
+        public static bool IsPriceScalingEnabled()
+        {
+            return PluginConfig.ScalePriceWithSharing.Value;
+        }
+
+        public static int PricePerExtraCopyPercentage()
+        {
+            return PluginConfig.PricePerExtraCopy.Value;
+        }
+
         public static bool IsModdedUpgradesEnabled()
         {
             return PluginConfig.EnableModdedUpgrades.Value;

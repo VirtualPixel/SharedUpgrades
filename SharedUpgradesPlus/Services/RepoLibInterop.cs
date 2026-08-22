@@ -21,6 +21,7 @@ namespace SharedUpgradesPlus.Services
         private static bool _resolved;
         private static Type? _playerUpgradeType;
         private static FieldInfo? _upgradeIdField;
+        private static FieldInfo? _itemField;
         private static FieldInfo? _playerDictionaryField;
         private static MethodInfo? _applyUpgradeMethod;
         private static MethodInfo? _setLevelMethod;
@@ -59,6 +60,35 @@ namespace SharedUpgradesPlus.Services
             }
 
             return keys;
+        }
+
+        // Which upgrade a shop item belongs to. REPOLib holds the Item the upgrade
+        // was registered with, so this is an identity check rather than a name guess.
+        public static bool TryGetUpgradeKeyForItem(Item item, out string upgradeKey)
+        {
+            upgradeKey = string.Empty;
+            Resolve();
+            if (item == null || _playerUpgradesProp == null || _upgradeIdField == null || _itemField == null) return false;
+
+            try
+            {
+                if (_playerUpgradesProp.GetValue(null) is not IEnumerable list) return false;
+                foreach (var upgrade in list)
+                {
+                    if (upgrade == null) continue;
+                    if (!ReferenceEquals(_itemField.GetValue(upgrade), item)) continue;
+                    if (_upgradeIdField.GetValue(upgrade) is not string id || string.IsNullOrEmpty(id)) continue;
+
+                    upgradeKey = Upgrade.KeyPrefix + id;
+                    return true;
+                }
+            }
+            catch (Exception e)
+            {
+                SharedUpgradesPlus.LogVerbose($"[RepoLibInterop] matching {item.name} to an upgrade failed: {e.Message}");
+            }
+
+            return false;
         }
 
         public static bool TryReadUpgradeKey(object playerUpgrade, out string upgradeKey)
@@ -130,6 +160,7 @@ namespace SharedUpgradesPlus.Services
             _playerUpgradesDictField = upgradesType.GetField("_playerUpgrades", MemberFlags);
 
             _upgradeIdField = _playerUpgradeType.GetField("UpgradeId", MemberFlags);
+            _itemField = _playerUpgradeType.GetField("Item", MemberFlags);
             _playerDictionaryField = _playerUpgradeType.GetField("PlayerDictionary", MemberFlags);
 
             _applyUpgradeMethod = _playerUpgradeType.GetMethod(

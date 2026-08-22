@@ -66,6 +66,10 @@ namespace SharedUpgradesPlus.Services
             bool wasPending = _queue.IsPending(otherPlayer.ActorNumber);
             _queue.Left(otherPlayer.ActorNumber);
             SharedUpgradesPlus.LogVerbose($"OnPlayerLeftRoom: {otherPlayer.NickName} (was pending: {wasPending}, pending count: {_queue.Count})");
+
+            // One fewer teammate to hand copies to. PUN may not have torn their
+            // avatar down yet, so name the actor that is leaving.
+            PricingService.RepriceShopItems(otherPlayer.ActorNumber);
         }
 
         // Actor numbers restart in the next room, so nothing pending may carry over.

@@ -12,6 +12,11 @@ namespace SharedUpgradesPlus.Patches
         public static void Postfix(PlayerTumble __instance)
         {
             if (!SemiFunc.IsMasterClientOrSingleplayer()) return;
+
+            // Somebody's avatar is now up. If that happened while the shop is open
+            // there is one more teammate to hand copies to, so the shelf re-prices.
+            PricingService.RepriceShopItems();
+
             if (!ConfigService.IsLateJoinSyncEnabled() || !ConfigService.IsSharedUpgradesEnabled()) return;
 
             PlayerAvatar avatar = __instance.playerAvatar;
