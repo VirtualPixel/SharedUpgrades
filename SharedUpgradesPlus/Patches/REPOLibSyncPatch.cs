@@ -1,4 +1,5 @@
 using HarmonyLib;
+using SharedUpgradesPlus.Models;
 using System;
 using System.Collections;
 using System.Reflection;
@@ -28,7 +29,7 @@ namespace SharedUpgradesPlus.Patches
             {
                 if (entry.Value == null) continue;
 
-                string fullKey = $"playerUpgrade{entry.Key}";
+                string fullKey = Upgrade.KeyPrefix + entry.Key;
 
                 if (!StatsManager.instance.dictionaryOfDictionaries.TryGetValue(fullKey, out var upgradeDict)) continue;
 

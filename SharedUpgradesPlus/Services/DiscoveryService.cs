@@ -13,7 +13,7 @@ namespace SharedUpgradesPlus.Services
             var moddedUpgrades = new HashSet<string>();
 
             foreach (var key in statsManager.dictionaryOfDictionaries.Keys
-                .Where(key => key.StartsWith("playerUpgrade")))
+                .Where(key => key.StartsWith(Upgrade.KeyPrefix)))
             {
                 if (AccessTools.Field(typeof(StatsManager), key) != null)
                     vanillaUpgrades.Add(key);

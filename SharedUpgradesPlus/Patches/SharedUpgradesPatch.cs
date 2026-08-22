@@ -1,7 +1,6 @@
 using HarmonyLib;
 using SharedUpgradesPlus.Models;
 using SharedUpgradesPlus.Services;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -112,12 +111,9 @@ namespace SharedUpgradesPlus.Patches
 
         private static string? MatchItemNameToModdedUpgrade(string itemName)
         {
-            // Normalize spaces so "ValuableDensity" matches "Valuable Density" in item names
-            string normalizedItemName = itemName.Replace(" ", "");
             foreach (Upgrade upgrade in RegistryService.Instance.ModdedUpgrades)
             {
-                string normalizedCleanName = upgrade.CleanName.Replace(" ", "");
-                if (normalizedItemName.EndsWith(normalizedCleanName, StringComparison.OrdinalIgnoreCase))
+                if (UpgradeKeyMatch.ItemNameMatches(itemName, upgrade.CleanName))
                     return upgrade.Name;
             }
             return null;

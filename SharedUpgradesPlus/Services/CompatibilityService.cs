@@ -13,8 +13,8 @@ namespace SharedUpgradesPlus.Services;
 //
 // The config is read live through Chainloader (TryGetEntry, never Bind:
 // Bind would write OUR default into THEIR config file when a key is absent).
-// Section names are display names ("Extra Life"), stat keys are camelCase
-// ("...ExtraLife"), so matching is by letters-only lowercase containment.
+// Section names are display names ("Extra Life") and stat keys are camelCase
+// ("...ExtraLife"), so UpgradeKeyMatch does the lining up.
 public static class CompatibilityService
 {
     private const string MoreUpgradesGuid = "bulletbot.moreupgrades";
@@ -46,12 +46,10 @@ public static class CompatibilityService
         var config = ResolveConfig();
         if (config == null) return false;
 
-        string needle = LettersOnly(upgradeKey);
         foreach (var def in config.Keys)
         {
             if (def.Key != "Allow Team Upgrades" && def.Key != "Sync Host Upgrades") continue;
-            string section = LettersOnly(def.Section);
-            if (section.Length == 0 || !needle.Contains(section)) continue;
+            if (!UpgradeKeyMatch.SectionMatchesKey(def.Section, upgradeKey)) continue;
             if (config.TryGetEntry<bool>(def, out var entry) && entry.Value)
             {
                 SharedUpgradesPlus.LogInfo($"[Compat] MoreUpgrades shares '{def.Section}' itself ({def.Key}=true), leaving {upgradeKey} to it.");
@@ -71,13 +69,5 @@ public static class CompatibilityService
             SharedUpgradesPlus.LogInfo("[Compat] MoreUpgrades detected, double-share avoidance active.");
         }
         return _moreUpgradesConfig;
-    }
-
-    private static string LettersOnly(string value)
-    {
-        var sb = new System.Text.StringBuilder(value.Length);
-        foreach (char c in value)
-            if (char.IsLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
-        return sb.ToString();
     }
 }

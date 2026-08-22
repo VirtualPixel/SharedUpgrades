@@ -1,4 +1,5 @@
 using HarmonyLib;
+using SharedUpgradesPlus.Models;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -13,11 +14,6 @@ namespace SharedUpgradesPlus.Services
     // warnings on cold start when REPOLib's shape moves between releases.
     internal static class RepoLibInterop
     {
-        // If the game ever renames this prefix, REPOLib's Upgrades API (read in
-        // DiscoveryService) is the authoritative source; this constant is the
-        // fast path.
-        private const string KeyPrefix = "playerUpgrade";
-
         private const BindingFlags MemberFlags =
             BindingFlags.Public | BindingFlags.NonPublic |
             BindingFlags.Instance | BindingFlags.Static;
@@ -54,7 +50,7 @@ namespace SharedUpgradesPlus.Services
                 {
                     if (upgrade == null) continue;
                     if (_upgradeIdField.GetValue(upgrade) is string id && !string.IsNullOrEmpty(id))
-                        keys.Add(KeyPrefix + id);
+                        keys.Add(Upgrade.KeyPrefix + id);
                 }
             }
             catch (Exception e)
@@ -74,7 +70,7 @@ namespace SharedUpgradesPlus.Services
             if (_upgradeIdField.GetValue(playerUpgrade) is not string id || string.IsNullOrEmpty(id))
                 return false;
 
-            upgradeKey = KeyPrefix + id;
+            upgradeKey = Upgrade.KeyPrefix + id;
             return true;
         }
 
@@ -95,9 +91,9 @@ namespace SharedUpgradesPlus.Services
         {
             Resolve();
             if (_setLevelMethod == null || _playerUpgradesDictField == null) return false;
-            if (!upgradeKey.StartsWith(KeyPrefix)) return false;
+            if (!upgradeKey.StartsWith(Upgrade.KeyPrefix)) return false;
 
-            string upgradeId = upgradeKey[KeyPrefix.Length..];
+            string upgradeId = upgradeKey[Upgrade.KeyPrefix.Length..];
 
             if (_playerUpgradesDictField.GetValue(null) is not IDictionary dict) return false;
             if (!dict.Contains(upgradeId)) return false;
