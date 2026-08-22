@@ -33,3 +33,5 @@ BuildInfo.g.cs
 
 # Local planning/scratch docs
 docs/
+
+graphify-out/
