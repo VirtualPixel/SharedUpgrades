@@ -8,7 +8,11 @@ namespace SharedUpgradesPlus.Services
 {
     public static class SyncService
     {
-        public static IEnumerator ApplyTeamSnapshot(PlayerAvatar player, string steamID, Dictionary<string, int> teamSnapshot)
+        // exact=true skips the per-level chance roll and applies the full team max.
+        // Used for the host's own catch-up on a copied save: the host is the save's
+        // reference loadout, not a teammate catching up, so it should mirror the save
+        // exactly the way a real owner-host would, not get a randomised fraction.
+        public static IEnumerator ApplyTeamSnapshot(PlayerAvatar player, string steamID, Dictionary<string, int> teamSnapshot, bool exact = false)
         {
             if (StatsManager.instance == null || PunManager.instance == null) yield break;
 
@@ -76,7 +80,8 @@ namespace SharedUpgradesPlus.Services
 
                     SharedUpgradesPlus.LogVerbose($"[LateJoin]   {kvp.Key}: level={playerLevel}, teamMax={kvp.Value}, diff={difference} (pre-roll)");
 
-                    difference = SimulateRealisticLevelling(difference);
+                    if (!exact)
+                        difference = SimulateRealisticLevelling(difference);
                     value = playerLevel + difference;
 
                     if (difference <= 0)

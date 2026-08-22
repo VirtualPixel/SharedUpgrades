@@ -1,3 +1,9 @@
+## 1.5.2
+
+- **Fixed:** Hosting on a copied save (someone else's saves folder) left the host with no upgrades while clients got them fine. The save keys every level by steamID, so a non-owner host's own steamID is empty and vanilla loads nothing for them. Late join sync only ever caught up other players, never the host. The host now catches itself up to the save's team max on session start. When the original owner hosts it's a no-op. The host's catch-up is exact and ignores the share chance roll, so the host mirrors the save the same way an owner-host would instead of getting a random fraction.
+
+---
+
 ## 1.5.1
 
 - **Attention:** Chance mode. If you changed the `SharedUpgradesChanceMode` setting, in this update you will need to change the setting again. 
