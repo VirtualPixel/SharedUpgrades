@@ -1,29 +1,28 @@
 using SharedUpgradesPlus.Models;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace SharedUpgradesPlus.Services
 {
     public sealed class RegistryService
     {
-        public IReadOnlyCollection<Upgrade> VanillaUpgrades => vanillaUpgrades;
-        public IReadOnlyCollection<Upgrade> ModdedUpgrades => moddedUpgrades;
-        private readonly HashSet<Upgrade> vanillaUpgrades = null!;
-        private readonly HashSet<Upgrade> moddedUpgrades = null!;
-        private static readonly RegistryService instance = new();
+        public IReadOnlyCollection<Upgrade> VanillaUpgrades => vanillaUpgrades.Values;
+        public IReadOnlyCollection<Upgrade> ModdedUpgrades => moddedUpgrades.Values;
 
-        public static RegistryService Instance => instance;
+        // Keyed by stat key: every purchase walks the whole stats dictionary asking
+        // whether each entry is one of ours, so these want to be lookups.
+        private readonly Dictionary<string, Upgrade> vanillaUpgrades = [];
+        private readonly Dictionary<string, Upgrade> moddedUpgrades = [];
 
-        private RegistryService()
-        {
-            vanillaUpgrades = [];
-            moddedUpgrades = [];
-        }
+        public static RegistryService Instance { get; } = new();
+
+        private RegistryService() { }
 
         public void RegisterAll(DiscoveredUpgradesResult result)
         {
-            vanillaUpgrades.UnionWith(result.Vanilla.Select(MakeUpgradeFromKey));
-            moddedUpgrades.UnionWith(result.Modded.Select(MakeUpgradeFromKey));
+            foreach (string key in result.Vanilla)
+                vanillaUpgrades[key] = new Upgrade(key);
+            foreach (string key in result.Modded)
+                moddedUpgrades[key] = new Upgrade(key);
 
             CompatibilityService.InvalidateCache();
             SharedUpgradesPlus.Logger.LogInfo($"Discovered {vanillaUpgrades.Count} vanilla and {moddedUpgrades.Count} modded upgrade(s).");
@@ -41,10 +40,8 @@ namespace SharedUpgradesPlus.Services
             moddedUpgrades.Clear();
         }
 
-        public bool IsVanilla(string key) => vanillaUpgrades.Any(upgrade => upgrade.Name.Equals(key));
+        public bool IsVanilla(string key) => vanillaUpgrades.ContainsKey(key);
 
-        public bool IsRegistered(string key) => IsVanilla(key) || moddedUpgrades.Any(upgrade => upgrade.Name.Equals(key));
-
-        private Upgrade MakeUpgradeFromKey(string key) => new(Name: key);
+        public bool IsRegistered(string key) => vanillaUpgrades.ContainsKey(key) || moddedUpgrades.ContainsKey(key);
     }
 }

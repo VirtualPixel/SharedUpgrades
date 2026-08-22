@@ -1,7 +1,9 @@
+using HarmonyLib;
 using SharedUpgradesPlus.Models;
 using SharedUpgradesPlus.Services;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 
 namespace SharedUpgradesPlus.Patches
 {
@@ -13,6 +15,38 @@ namespace SharedUpgradesPlus.Patches
     internal static class PlayerUpgradePatches
     {
         [ThreadStatic] private static int? _stashedPrior;
+
+        // REPOLib's PlayerUpgrade lives in an assembly we don't reference at compile
+        // time, so these four go on through Harmony's manual API instead of an
+        // attribute. No REPOLib means the lookups come back null and the mod runs
+        // vanilla-only.
+        public static void Register(Harmony harmony)
+        {
+            MethodInfo? setLevel = RepoLibInterop.SetLevelMethod;
+            MethodInfo? applyUpgrade = RepoLibInterop.ApplyUpgradeMethod;
+            if (setLevel == null || applyUpgrade == null)
+            {
+                SharedUpgradesPlus.Logger.LogInfo("REPOLib not detected; skipping modded upgrade patches.");
+                return;
+            }
+
+            harmony.Patch(setLevel,
+                prefix: PatchMethod(nameof(SetLevelPrefix)),
+                postfix: PatchMethod(nameof(SetLevelPostfix)));
+
+            harmony.Patch(applyUpgrade,
+                prefix: PatchMethod(nameof(ApplyUpgradePrefix)),
+                postfix: PatchMethod(nameof(ApplyUpgradePostfix)));
+
+            SharedUpgradesPlus.Logger.LogInfo("Patched REPOLib PlayerUpgrade.SetLevel and ApplyUpgrade.");
+        }
+
+        private static HarmonyMethod PatchMethod(string name)
+        {
+            MethodInfo method = typeof(PlayerUpgradePatches).GetMethod(name, BindingFlags.Static | BindingFlags.Public)
+                ?? throw new MissingMethodException(typeof(PlayerUpgradePatches).FullName, name);
+            return new HarmonyMethod(method);
+        }
 
         public static void SetLevelPrefix(object __instance, string steamId)
         {

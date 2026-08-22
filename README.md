@@ -30,7 +30,7 @@ Share upgrades with your whole team in R.E.P.O.
 | AvoidMoreUpgradesDoubleShare | `true` | When MoreUpgrades is set to team-share one of its own upgrades, leave that one to it instead of sharing it a second time |
 | ScalePriceWithSharing | `false` | Charge for the copies: an upgrade in the shop costs more the more teammates it would go out to |
 | PricePerExtraCopy | `100` | Percent of the base price added per teammate who would receive the upgrade, 0 to 300. Only used when `ScalePriceWithSharing` is on |
-| LogLevel | `Off` | `Off` for key events only, `Debug` for per-player results, `Verbose` for the full trace |
+| LogLevel | `Off` | How much goes in the log: key events only, per-player results (`Debug`), or the full trace (`Verbose`) |
 
 **Effects**
 
