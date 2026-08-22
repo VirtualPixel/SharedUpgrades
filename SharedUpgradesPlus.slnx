@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="SharedUpgradesPlus/SharedUpgradesPlus.csproj" />
+  <Project Path="SharedUpgradesPlus.Tests/SharedUpgradesPlus.Tests.csproj" />
 </Solution>

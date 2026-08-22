@@ -56,6 +56,11 @@ namespace SharedUpgradesPlus.Patches
 
     // Save loads can pull in modded upgrade keys persisted from previous runs,
     // so refresh once load completes.
+    //
+    // A load also overwrites the levels of everyone the save file knows and leaves
+    // everyone else at zero, which is how you end up desynced after returning to
+    // the lobby without a save and restarting (issue #17). Re-queue the room so
+    // the players the save has nothing for get caught up on the next level.
     [HarmonyPatch(typeof(StatsManager), nameof(StatsManager.LoadGame))]
     internal class StatsManagerLoadGamePatch
     {
@@ -64,6 +69,7 @@ namespace SharedUpgradesPlus.Patches
         {
             SharedUpgradesPlus.LogVerbose("StatsManager.LoadGame: re-discovering after save load.");
             StatsManagerPatch.RefreshRegistry(__instance);
+            NetworkCallbackService.Instance?.QueueSaveCatchUp();
         }
     }
 }

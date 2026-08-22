@@ -18,6 +18,21 @@ namespace SharedUpgradesPlus.Services
             return result;
         }
 
+        // Whether the loaded stats hold any level at all for this player. False for
+        // a player the save never saw (joined after the last save, or a host on a
+        // copied save).
+        public static bool HasAnyLevel(string steamID)
+        {
+            if (string.IsNullOrEmpty(steamID) || StatsManager.instance is null) return false;
+
+            foreach (var kvp in StatsManager.instance.dictionaryOfDictionaries)
+            {
+                if (!RegistryService.Instance.IsRegistered(kvp.Key)) continue;
+                if (kvp.Value.GetValueOrDefault(steamID, 0) > 0) return true;
+            }
+            return false;
+        }
+
         public static Dictionary<string, int> SnapshotTeamMaxLevels(string? excludeSteamID = null)
         {
             Dictionary<string, int> result = [];

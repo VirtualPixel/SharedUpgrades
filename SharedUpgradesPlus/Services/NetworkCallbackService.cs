@@ -9,7 +9,7 @@ namespace SharedUpgradesPlus.Services
     public class NetworkCallbackService : MonoBehaviourPunCallbacks
     {
         public static NetworkCallbackService? Instance { get; private set; }
-        private readonly HashSet<Player> _pendingSync = [];
+        private readonly LateJoinQueue _queue = new();
 
         public override void OnJoinedRoom()
         {
@@ -26,27 +26,28 @@ namespace SharedUpgradesPlus.Services
                 SharedUpgradesPlus.Logger.LogWarning($"Couldn't set room properties: {e.Message}");
             }
 
-            QueueHostSelfSync();
+            QueueSaveCatchUp();
         }
 
         // A host running on a copied save (someone else's saves folder) loads its
         // upgrade levels keyed under the original owner's steamID, so the host's
         // own steamID is empty and the host's Semibot gets none of them. Clients
         // still receive the team max through late-join sync, but the host never
-        // does because that path only ever targets other players. Queue the host's
-        // own avatar for the same catch-up so its steamID is brought up to the
-        // loaded team max. When the host is the original owner this is a no-op:
-        // their steamID already holds the team max, so the computed diff is 0.
-        private void QueueHostSelfSync()
+        // does because that path only ever targets other players. Queue everyone
+        // in the room, host included, for a save-load catch-up. When the loaded
+        // save already holds levels for a player the plan skips them.
+        public void QueueSaveCatchUp()
         {
             if (!ConfigService.IsLateJoinSyncEnabled() || !ConfigService.IsSharedUpgradesEnabled()) return;
             if (!SemiFunc.IsMasterClientOrSingleplayer()) return;
             if (!PhotonNetwork.InRoom) return;
 
-            // HashSet.Add is idempotent, so being reached from both OnJoinedRoom and
-            // CatchUpExistingPlayers (depending on when the service spawned) is fine.
-            _pendingSync.Add(PhotonNetwork.LocalPlayer);
-            SharedUpgradesPlus.LogAlways($"Host self-sync: queued {PhotonNetwork.LocalPlayer.NickName} to catch up to the loaded save's team max.");
+            var actors = new List<int>();
+            foreach (Player player in PhotonNetwork.PlayerList)
+                actors.Add(player.ActorNumber);
+
+            _queue.SaveLoaded(actors);
+            SharedUpgradesPlus.LogAlways($"Save-load catch-up: {actors.Count} player(s) in room queued, anyone the save already knows is skipped. ({_queue.Count} pending)");
         }
 
         public override void OnPlayerEnteredRoom(Player newPlayer)
@@ -56,25 +57,52 @@ namespace SharedUpgradesPlus.Services
             if (!ConfigService.IsLateJoinSyncEnabled() || !ConfigService.IsSharedUpgradesEnabled()) return;
             if (!SemiFunc.IsMasterClientOrSingleplayer()) return;
 
-            _pendingSync.Add(newPlayer);
-            SharedUpgradesPlus.LogAlways($"Deferred sync: {newPlayer.NickName} joined, queued. ({_pendingSync.Count} pending)");
+            _queue.Joined(newPlayer.ActorNumber);
+            SharedUpgradesPlus.LogAlways($"Deferred sync: {newPlayer.NickName} joined, queued. ({_queue.Count} pending)");
         }
 
         public override void OnPlayerLeftRoom(Player otherPlayer)
         {
-            bool removed = _pendingSync.Remove(otherPlayer);
-            SharedUpgradesPlus.LogVerbose($"OnPlayerLeftRoom: {otherPlayer.NickName} (was pending: {removed}, pending count: {_pendingSync.Count})");
+            bool wasPending = _queue.IsPending(otherPlayer.ActorNumber);
+            _queue.Left(otherPlayer.ActorNumber);
+            SharedUpgradesPlus.LogVerbose($"OnPlayerLeftRoom: {otherPlayer.NickName} (was pending: {wasPending}, pending count: {_queue.Count})");
         }
 
-        public static bool IsPlayerPendingSync(Player player)
+        // Actor numbers restart in the next room, so nothing pending may carry over.
+        public override void OnLeftRoom()
         {
-            return Instance != null && Instance._pendingSync.Contains(player);
+            SharedUpgradesPlus.LogVerbose($"OnLeftRoom: dropping {_queue.Count} pending sync(s).");
+            _queue.Clear();
         }
 
-        public IEnumerator LateSyncPlayer(PlayerAvatar avatar, string steamID, Dictionary<string, int> teamSnapshot, bool exact = false)
+        // The old host's queue died with it, and it may have been part way through
+        // catching someone up. Re-queue the room: anyone the stats already hold a
+        // level for is skipped, so in the normal case this costs nothing.
+        public override void OnMasterClientSwitched(Player newMasterClient)
+        {
+            SharedUpgradesPlus.LogVerbose($"OnMasterClientSwitched: {newMasterClient.NickName} (isMaster={PhotonNetwork.IsMasterClient})");
+            QueueSaveCatchUp();
+        }
+
+        // Decide what a freshly spawned avatar gets. False when it isn't waiting
+        // on a sync, or the loaded save already covers it. Consumes the queue
+        // entry either way, so a second SetupDone in the same level can't start
+        // a duplicate sync while the first is still running.
+        public static bool TryPlanSync(PlayerAvatar avatar, out bool exact)
+        {
+            exact = false;
+            if (Instance == null) return false;
+
+            Player? owner = avatar.photonView.Owner;
+            if (owner == null) return false;
+
+            bool hasAnyLevel = SnapshotService.HasAnyLevel(avatar.steamID);
+            return Instance._queue.TryPlan(owner.ActorNumber, hasAnyLevel, avatar.photonView.IsMine, out exact);
+        }
+
+        public IEnumerator LateSyncPlayer(PlayerAvatar avatar, string steamID, Dictionary<string, int> teamSnapshot, bool exact)
         {
             yield return SyncService.ApplyTeamSnapshot(avatar, steamID, teamSnapshot, exact);
-            _pendingSync.Remove(avatar.photonView.Owner);
         }
 
         private void Awake()
@@ -83,6 +111,8 @@ namespace SharedUpgradesPlus.Services
             CatchUpExistingPlayers();
         }
 
+        // Covers the service spawning after the host is already in a room, where
+        // neither OnJoinedRoom nor OnPlayerEnteredRoom will fire for anyone present.
         private void CatchUpExistingPlayers()
         {
             if (!ConfigService.IsLateJoinSyncEnabled() || !ConfigService.IsSharedUpgradesEnabled()) return;
@@ -90,15 +120,11 @@ namespace SharedUpgradesPlus.Services
 
             foreach (var player in PhotonNetwork.PlayerListOthers)
             {
-                _pendingSync.Add(player);
-                SharedUpgradesPlus.LogAlways($"Catch-up sync: {player.NickName} was already in room, queued. ({_pendingSync.Count} pending)");
+                _queue.Joined(player.ActorNumber);
+                SharedUpgradesPlus.LogAlways($"Catch-up sync: {player.NickName} was already in room, queued. ({_queue.Count} pending)");
             }
 
-            // If the service spawned after the host had already joined the room,
-            // OnJoinedRoom won't fire for us. Queue the host here too. The InRoom
-            // gate in QueueHostSelfSync skips this when the service spawns at boot
-            // before any room exists; OnJoinedRoom covers that path instead.
-            QueueHostSelfSync();
+            QueueSaveCatchUp();
         }
     }
 }

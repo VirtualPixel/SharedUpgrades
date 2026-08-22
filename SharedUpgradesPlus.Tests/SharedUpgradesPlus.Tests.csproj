@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
+    <PackageReference Include="xunit" Version="2.*" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.*" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- The mod build drops its DLL into a Gale profile by default. Point it at a
+       scratch folder here so running the tests never touches a profile. -->
+  <ItemGroup>
+    <ProjectReference Include="../SharedUpgradesPlus/SharedUpgradesPlus.csproj"
+                      AdditionalProperties="GalePluginsDir=$(MSBuildProjectDirectory)/bin/plugins" />
+  </ItemGroup>
+
+</Project>
