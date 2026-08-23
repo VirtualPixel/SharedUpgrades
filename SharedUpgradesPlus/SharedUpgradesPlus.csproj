@@ -131,7 +131,7 @@ namespace SharedUpgradesPlus
 
     <Copy SourceFiles="$(OutputPath)SharedUpgradesPlus.dll" DestinationFolder="$(StageDir)" />
     <Copy SourceFiles="$(RepoRoot)/README.md;$(RepoRoot)/CHANGELOG.md;$(SourceManifest)" DestinationFolder="$(StageDir)" />
-    <Copy SourceFiles="$(BuildZipParent)/icon256.png" DestinationFiles="$(StageDir)/icon.png" />
+    <Copy SourceFiles="$(RepoRoot)/assets/icon.png" DestinationFiles="$(StageDir)/icon.png" />
 
     <Delete Files="$(OutputZip)" />
     <ZipDirectory SourceDirectory="$(StageDir)" DestinationFile="$(OutputZip)" Overwrite="true" />
