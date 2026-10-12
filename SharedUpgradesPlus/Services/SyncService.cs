@@ -1,4 +1,5 @@
 using Photon.Pun;
+using Photon.Realtime;
 using SharedUpgradesPlus.Models;
 using System;
 using System.Collections;
@@ -26,6 +27,8 @@ namespace SharedUpgradesPlus.Services
                 SharedUpgradesPlus.Logger.LogWarning("[LateJoin] PhotonView not found on PunManager, skipping sync.");
                 yield break;
             }
+
+            PushLevelsTo(player, photonView);
 
             string playerName = player.playerName;
 
@@ -118,6 +121,42 @@ namespace SharedUpgradesPlus.Services
             }
 
             SharedUpgradesPlus.LogAlways($"[LateJoin] done {playerName}: sent={sent}, skipped={skipped}");
+        }
+
+        // A player who comes back mid-run has empty stats on their own client: the
+        // game only sends everyone's stats when a level ends, and leaves out anyone
+        // who isn't in the room then. Their avatar sets itself up from those stats
+        // (max health is 100 plus 20 a level, read once), so it came up at defaults
+        // until the next level, and the catch-up below only sends the difference to
+        // the host's copy. Send the levels the host holds, to them alone, first.
+        private static void PushLevelsTo(PlayerAvatar player, PhotonView photonView)
+        {
+            Player? owner = player.photonView != null ? player.photonView.Owner : null;
+            if (owner == null || owner.IsLocal) return;
+
+            var present = SnapshotService.PresentSteamIDs();
+            if (present == null) return;
+
+            var levels = UpgradeLevels.ForRoom(StatsManager.instance.dictionaryOfDictionaries, RegistryService.Instance.IsRegistered, present);
+            if (levels.Count == 0) return;
+
+            // Four stats a message, the way the game sends them.
+            var chunk = new ExitGames.Client.Photon.Hashtable();
+            int left = levels.Count;
+            foreach (var stat in levels)
+            {
+                var entries = new ExitGames.Client.Photon.Hashtable();
+                foreach (var entry in stat.Value) entries.Add(entry.Key, entry.Value);
+                chunk.Add(stat.Key, entries);
+                left--;
+
+                if (chunk.Count == 4 || left == 0)
+                {
+                    photonView.RPC("ReceiveSyncData", owner, chunk, left == 0);
+                    chunk = new ExitGames.Client.Photon.Hashtable();
+                }
+            }
+            SharedUpgradesPlus.LogAlways($"[LateJoin] sent {levels.Count} upgrade stat(s) to {player.playerName}.");
         }
 
         private static int SimulateRealisticLevelling(int value, int alreadyRolled)

@@ -50,7 +50,7 @@ namespace SharedUpgradesPlus.Services
             return result;
         }
 
-        private static HashSet<string>? PresentSteamIDs()
+        internal static HashSet<string>? PresentSteamIDs()
         {
             var players = SemiFunc.PlayerGetAll();
             if (players == null) return null;

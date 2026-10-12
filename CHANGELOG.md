@@ -1,3 +1,9 @@
+## 1.6.2
+
+- **Fixed:** Rejoining left you with your upgrades on paper but not on your Semibot. Health said 100 until the next level even though the host had your levels. The game only sends everyone's stats when a level ends, and skips anyone who wasnt in the room at that point, so a player who left and came back mid-run had empty stats on their own client and their avatar set itself up from nothing (max health is read once, 100 plus 20 a level). The catch-up then only sent the difference to what the host held, which for someone already level with the team is nothing at all. Late join now sends the levels the host holds to that one player first, the same way the game does it at the end of a level, then runs the catch-up as before. Host only, like everything else here. Players on other screens still see your old levels until the next level change, that part is just display.
+
+---
+
 ## 1.6.1
 
 - **Fixed:** Leaving and coming back re-rolled everything you were missing. A rejoin gave every level the team had over you another go at the chance, including the ones you'd already failed last time, so a few quick leave and rejoins was a decent way to creep up to the max. Late join now remembers how high the team was the last time it rolled for you (per upgrade, for the rest of the run) and only rolls the levels the team picked up since. At 100% chance or in whole team mode nothing changes, you still get caught straight up.

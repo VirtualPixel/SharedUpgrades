@@ -129,4 +129,64 @@ namespace SharedUpgradesPlus.Tests
             Assert.Equal(0, memory.Rolled("p1", "playerUpgradeHealth"));
         }
     }
+
+    public class LevelPushTests
+    {
+        static Dictionary<string, Dictionary<string, int>> Stats() => new()
+        {
+            ["playerUpgradeHealth"] = new() { ["host"] = 3, ["joiner"] = 2, ["gone"] = 9, ["idle"] = 0 },
+            ["playerUpgradeSpeed"] = new() { ["host"] = 1 },
+            ["playerHasCrown"] = new() { ["host"] = 1 },
+            ["playerUpgradeEmpty"] = new() { ["gone"] = 4 },
+        };
+
+        static bool Registered(string key) => key.StartsWith("playerUpgrade");
+
+        [Fact]
+        public void OnlyUpgradesThatAreRegisteredGoOut()
+        {
+            var present = new HashSet<string> { "host", "joiner" };
+            var pushed = UpgradeLevels.ForRoom(Stats(), Registered, present);
+
+            Assert.False(pushed.ContainsKey("playerHasCrown"));
+            Assert.True(pushed.ContainsKey("playerUpgradeHealth"));
+        }
+
+        [Fact]
+        public void TheRejoinersOwnLevelIsInIt()
+        {
+            var present = new HashSet<string> { "host", "joiner" };
+            var pushed = UpgradeLevels.ForRoom(Stats(), Registered, present);
+
+            Assert.Equal(2, pushed["playerUpgradeHealth"]["joiner"]);
+            Assert.Equal(3, pushed["playerUpgradeHealth"]["host"]);
+        }
+
+        [Fact]
+        public void SomeoneWhoHasLeftIsNotInIt()
+        {
+            var present = new HashSet<string> { "host", "joiner" };
+            var pushed = UpgradeLevels.ForRoom(Stats(), Registered, present);
+
+            Assert.False(pushed["playerUpgradeHealth"].ContainsKey("gone"));
+            Assert.False(pushed.ContainsKey("playerUpgradeEmpty"));
+        }
+
+        // The game does not send a level of zero, and nobody is the better for it.
+        [Fact]
+        public void ZeroLevelsAreLeftOut()
+        {
+            var present = new HashSet<string> { "host", "joiner", "idle" };
+            var pushed = UpgradeLevels.ForRoom(Stats(), Registered, present);
+
+            Assert.False(pushed["playerUpgradeHealth"].ContainsKey("idle"));
+        }
+
+        [Fact]
+        public void WithNoRoomListNothingGoesOut()
+        {
+            Assert.Empty(UpgradeLevels.ForRoom(Stats(), Registered, new HashSet<string>()));
+        }
+    }
+
 }
