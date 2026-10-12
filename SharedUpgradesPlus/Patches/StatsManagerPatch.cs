@@ -51,6 +51,7 @@ namespace SharedUpgradesPlus.Patches
         {
             SharedUpgradesPlus.LogVerbose("StatsManager.RunStartStats: re-discovering after REPOLib.");
             StatsManagerPatch.RefreshRegistry(__instance);
+            SyncService.Memory.Clear();
         }
     }
 
@@ -69,6 +70,7 @@ namespace SharedUpgradesPlus.Patches
         {
             SharedUpgradesPlus.LogVerbose("StatsManager.LoadGame: re-discovering after save load.");
             StatsManagerPatch.RefreshRegistry(__instance);
+            SyncService.Memory.Clear();
             NetworkCallbackService.Instance?.QueueSaveCatchUp();
         }
     }

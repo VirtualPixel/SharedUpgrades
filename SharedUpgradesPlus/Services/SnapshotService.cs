@@ -38,17 +38,29 @@ namespace SharedUpgradesPlus.Services
             Dictionary<string, int> result = [];
             if (StatsManager.instance is null) return result;
 
+            var present = PresentSteamIDs();
+
             foreach (var kvp in StatsManager.instance.dictionaryOfDictionaries
                 .Where(k => RegistryService.Instance.IsRegistered(k.Key)))
             {
-                var values = string.IsNullOrEmpty(excludeSteamID)
-                    ? kvp.Value.Values
-                    : kvp.Value.Where(p => p.Key != excludeSteamID).Select(p => p.Value);
-                result[kvp.Key] = values.DefaultIfEmpty(0).Max();
+                result[kvp.Key] = TeamLevels.Max(kvp.Value, present, excludeSteamID);
             }
 
             SharedUpgradesPlus.LogVerbose($"[Snapshot] Team snapshot (exclude={excludeSteamID ?? "none"}): {result.Count} upgrade(s).");
             return result;
+        }
+
+        private static HashSet<string>? PresentSteamIDs()
+        {
+            var players = SemiFunc.PlayerGetAll();
+            if (players == null) return null;
+
+            var ids = new HashSet<string>();
+            foreach (PlayerAvatar player in players)
+            {
+                if (player != null && !string.IsNullOrEmpty(player.steamID)) ids.Add(player.steamID);
+            }
+            return ids;
         }
     }
 }

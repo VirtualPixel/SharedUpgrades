@@ -1,3 +1,10 @@
+## 1.6.1
+
+- **Fixed:** Leaving and coming back re-rolled everything you were missing. A rejoin gave every level the team had over you another go at the chance, including the ones you'd already failed last time, so a few quick leave and rejoins was a decent way to creep up to the max. Late join now remembers how high the team was the last time it rolled for you (per upgrade, for the rest of the run) and only rolls the levels the team picked up since. At 100% chance or in whole team mode nothing changes, you still get caught straight up.
+- **Fixed:** The team max counted people who had already left. The host keeps a leavers levels until the run ends, so a joiner got pulled up to whatever somebody who'd gone home an hour ago had, even when everyone still in the room was lower. It only looks at who is actually in the room now.
+
+---
+
 ## 1.6.0
 
 - **New:** Price scaling. `ScalePriceWithSharing` makes an upgrade in the shop cost more the more teammates it would go out to, since one purchase kits out the whole team. `PricePerExtraCopy` sets how much, as a percent of the base price per teammate: at the default 100, an upgrade going to three teammates costs four times base. Off by default, so nothing changes unless you turn it on. The count is who *could* receive it under your config (per-upgrade toggle, share limit, share chance above zero), not a roll, because the shop has to name one price before anyone buys. It leaves out one player for whoever ends up buying it, and it re-prices the shelf if someone joins or leaves while you're in the shop. Host only, like everything else here.

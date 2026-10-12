@@ -8,6 +8,10 @@ namespace SharedUpgradesPlus.Services
 {
     public static class SyncService
     {
+        // What each player has already been rolled for, so a rejoin only rolls the
+        // levels the team gained while they were away.
+        public static readonly SyncMemory Memory = new();
+
         // exact=true skips the per-level chance roll and applies the full team max.
         // Used for the host's own catch-up on a copied save: the host is the save's
         // reference loadout, not a teammate catching up, so it should mirror the save
@@ -80,8 +84,10 @@ namespace SharedUpgradesPlus.Services
 
                     SharedUpgradesPlus.LogVerbose($"[LateJoin]   {kvp.Key}: level={playerLevel}, teamMax={kvp.Value}, diff={difference} (pre-roll)");
 
+                    int alreadyRolled = Math.Max(0, Memory.Rolled(steamID, kvp.Key) - playerLevel);
                     if (!exact)
-                        difference = SimulateRealisticLevelling(difference);
+                        difference = SimulateRealisticLevelling(difference, alreadyRolled);
+                    Memory.Record(steamID, kvp.Key, kvp.Value);
                     value = playerLevel + difference;
 
                     if (difference <= 0)
@@ -114,24 +120,18 @@ namespace SharedUpgradesPlus.Services
             SharedUpgradesPlus.LogAlways($"[LateJoin] done {playerName}: sent={sent}, skipped={skipped}");
         }
 
-        private static int SimulateRealisticLevelling(int value)
+        private static int SimulateRealisticLevelling(int value, int alreadyRolled)
         {
             int chance = ConfigService.SharedUpgradesChancePercentage();
-            if (chance >= 100 || value <= 0) return value;
 
             // Whole team mode keeps everyone in lockstep, so a joiner just catches
             // up to the team total - no per-level dice to reconstruct.
-            if (ConfigService.IsWholeTeamChance()) return value;
+            bool rolls = chance < 100 && !ConfigService.IsWholeTeamChance();
+            int result = LateJoinRoll.Levels(value, alreadyRolled, rolls, ConfigService.RollSharedUpgradesChance);
 
-            int simulatedValue = 0;
-            for (int i = 0; i < value; i++)
-            {
-                if (ConfigService.RollSharedUpgradesChance())
-                    simulatedValue++;
-            }
-
-            SharedUpgradesPlus.LogVerbose($"[LateJoin] roll simulation: input={value}, chance={chance}%, result={simulatedValue}");
-            return simulatedValue;
+            if (rolls)
+                SharedUpgradesPlus.LogVerbose($"[LateJoin] roll simulation: gap={value}, already rolled={alreadyRolled}, chance={chance}%, result={result}");
+            return result;
         }
     }
 }

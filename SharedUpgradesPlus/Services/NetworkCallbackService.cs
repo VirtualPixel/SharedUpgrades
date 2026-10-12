@@ -77,6 +77,7 @@ namespace SharedUpgradesPlus.Services
         {
             SharedUpgradesPlus.LogVerbose($"OnLeftRoom: dropping {_queue.Count} pending sync(s).");
             _queue.Clear();
+            SyncService.Memory.Clear();
         }
 
         // The old host's queue died with it, and it may have been part way through
