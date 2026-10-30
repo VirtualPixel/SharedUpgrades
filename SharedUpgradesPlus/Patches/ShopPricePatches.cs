@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using SharedUpgradesPlus.Services;
 
@@ -27,8 +28,9 @@ namespace SharedUpgradesPlus.Patches
         public static void Postfix(ref float __result) => __result = PricingService.ScaleUpgradePrice(__result);
     }
 
-    // A fresh shop means a fresh set of items, so the previous one's prices go.
-    [HarmonyPatch(typeof(ShopManager), nameof(ShopManager.ShopInitialize))]
+    // A fresh shop means a fresh set of items, so the previous one's prices go. The game has two
+    // overloads and the plain one just calls this one with null, so this catches both.
+    [HarmonyPatch(typeof(ShopManager), nameof(ShopManager.ShopInitialize), new[] { typeof(List<PunManager.ItemSpawn>) })]
     internal class ShopManagerShopInitializePatch
     {
         [HarmonyPrefix]
