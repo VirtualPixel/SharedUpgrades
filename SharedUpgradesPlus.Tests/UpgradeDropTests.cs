@@ -28,23 +28,23 @@ namespace SharedUpgradesPlus.Tests
         {
             var levels = new Dictionary<string, int> { ["ExtraJump"] = 4, ["Strength"] = 0, ["Range"] = 2 };
 
-            Assert.Equal("ExtraJump", UpgradeDropRules.Pick(levels, health: 100, randomBelow: _ => 0));
-            Assert.Equal("Range", UpgradeDropRules.Pick(levels, health: 100, randomBelow: _ => 1));
+            Assert.Equal("ExtraJump", UpgradeDropRules.Pick(levels, randomBelow: _ => 0));
+            Assert.Equal("Range", UpgradeDropRules.Pick(levels, randomBelow: _ => 1));
         }
 
         [Fact]
         public void NothingToLoseMeansNoDrop()
         {
-            Assert.Null(UpgradeDropRules.Pick(new Dictionary<string, int> { ["Strength"] = 0 }, health: 100, randomBelow: _ => 0));
+            Assert.Null(UpgradeDropRules.Pick(new Dictionary<string, int> { ["Strength"] = 0 }, randomBelow: _ => 0));
         }
 
         [Fact]
-        public void HealthWontDropWhenItCouldKillYou()
+        public void HealthNeverDrops()
         {
+            // Losing a Health level hurts, and so does giving a borrowed one back.
             var levels = new Dictionary<string, int> { ["Health"] = 3 };
 
-            Assert.Null(UpgradeDropRules.Pick(levels, health: 60, randomBelow: _ => 0));
-            Assert.Equal("Health", UpgradeDropRules.Pick(levels, health: 61, randomBelow: _ => 0));
+            Assert.Null(UpgradeDropRules.Pick(levels, randomBelow: _ => 0));
         }
 
         [Fact]

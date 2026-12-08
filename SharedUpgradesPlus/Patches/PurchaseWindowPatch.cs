@@ -16,6 +16,7 @@ namespace SharedUpgradesPlus.Patches
         public static Exception? Finalizer(Exception? __exception)
         {
             PurchaseGate.Exit();
+            UpgradeDropService.AfterUse();
             return __exception;
         }
     }

@@ -19,7 +19,7 @@ Share upgrades with your whole team in R.E.P.O.
 - **Price scaling.** Optional, off by default. One purchase kits out the team, so the shop can charge for the copies. See `ScalePriceWithSharing` below.
 - **Vanilla and modded upgrade support.** Works with MoreUpgrades and other upgrade mods out of the box. Upgrades that already pool across the team (SLRUpgradePack's Valuable Density and friends, Nikki's Investor) are left alone so they don't stack once per player.
 - **Auto-discovery.** Picks up new upgrades automatically, won't break when R.E.P.O. ships new ones.
-- **April Fools upgrade drops.** On April 1st, getting hurt can knock one of your upgrades loose onto the floor. Whoever uses it gets it, and it's never shared. Unused ones come back in the truck next level.
+- **April Fools upgrade drops.** On April 1st, getting hurt can knock one of your upgrades out in front of your face. Anyone can grab it and use it, it's never shared, and when the level ends everyone gets their own back.
 
 ## Config
 
@@ -56,7 +56,7 @@ Share upgrades with your whole team in R.E.P.O.
 
 | Setting | Default | Description |
 |---|---|---|
-| UpgradeDrops | `Auto` | Getting hurt can knock an upgrade loose. `Auto` only does it on April 1st, `On` does it all year. Host's setting is the one that counts |
+| UpgradeDrops | `Auto` | Getting hurt can knock an upgrade loose, everyone gets theirs back when the level ends. `Auto` only does it on April 1st, `On` does it all year. Host's setting is the one that counts |
 | UpgradeDropChance | `20` | Percent chance a hit knocks an upgrade loose |
 | UpgradeDropCooldown | `90` | Seconds before the same player can lose another one |
 

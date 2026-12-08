@@ -46,6 +46,19 @@ namespace SharedUpgradesPlus.Tests
         }
 
         [Fact]
+        public void TheLevelEndingPutsEveryoneBack()
+        {
+            var offsets = Offsets();
+
+            var undo = UnsharedLevels.Undo(offsets);
+
+            Assert.Contains(("bob", Strength, 1), undo);
+            Assert.Contains(("alice", Strength, -1), undo);
+            Assert.Equal(2, undo.Count);
+            Assert.Empty(offsets);
+        }
+
+        [Fact]
         public void UsingYourOwnDropCancelsOut()
         {
             var offsets = new Dictionary<string, int>();

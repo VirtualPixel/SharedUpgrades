@@ -26,7 +26,7 @@ namespace SharedUpgradesPlus.Patches
 
             if (upgradeNum < 0)
             {
-                SadUpgradeSound.Play(playerAvatar);
+                EffectsService.PlayDropEffect(playerAvatar);
                 return;
             }
 

@@ -8,16 +8,16 @@ using UnityEngine.AI;
 
 namespace SharedUpgradesPlus.Services
 {
-    // April Fools. A hit can knock an upgrade off you, it lands next to you and
-    // whoever uses it keeps it (no sharing). Host only.
+    // April Fools. A hit can knock an upgrade off you, it pops out in front of
+    // your face and anyone can use it (no sharing). When the level ends it all
+    // goes back the way it was. Host only.
     public static class UpgradeDropService
     {
-        // RPC name to the upgrade item component that hands it out.
+        // RPC name to the upgrade item component that hands it out. No Health.
         private static readonly Dictionary<string, Type> ItemComponents = new()
         {
             ["CrouchRest"] = typeof(ItemUpgradePlayerCrouchRest),
             ["ExtraJump"] = typeof(ItemUpgradePlayerExtraJump),
-            ["Health"] = typeof(ItemUpgradePlayerHealth),
             ["Launch"] = typeof(ItemUpgradePlayerTumbleLaunch),
             ["MapPlayerCount"] = typeof(ItemUpgradeMapPlayerCount),
             ["Range"] = typeof(ItemUpgradePlayerGrabRange),
@@ -34,48 +34,35 @@ namespace SharedUpgradesPlus.Services
         // 2 entries, PhysGrabObject reads 3+ as a scale.
         public const string DropMarker = "SharedUpgradesPlus.Drop";
 
+        private const float InFront = 0.6f;
+
         private static readonly Dictionary<string, Item?> _items = new();
         private static readonly Dictionary<string, float> _lastDrop = new();
-        private static DropLedger? _ledger;
-        private static Dictionary<string, int>? _ledgerCounts;
+        private static readonly HashSet<int> _dropped = new();
+        private static (string Item, int Count)? _boughtBefore;
 
         public static bool IsOn => UpgradeDropRules.IsOn(PluginConfig.UpgradeDrops.Value, DateTime.Now);
 
-        // Both live in the game's stats so they're saved with the run.
         public static void RegisterStats(StatsManager stats)
         {
-            foreach (string key in new[] { DropLedger.StatsKey, UnsharedLevels.StatsKey })
-            {
-                if (!stats.dictionaryOfDictionaries.ContainsKey(key))
-                    stats.dictionaryOfDictionaries.Add(key, new Dictionary<string, int>());
-            }
+            if (!stats.dictionaryOfDictionaries.ContainsKey(UnsharedLevels.StatsKey))
+                stats.dictionaryOfDictionaries.Add(UnsharedLevels.StatsKey, new Dictionary<string, int>());
         }
 
         public static Dictionary<string, int>? Unshared =>
             StatsManager.instance != null && StatsManager.instance.dictionaryOfDictionaries.TryGetValue(UnsharedLevels.StatsKey, out var offsets) ? offsets : null;
 
-        private static DropLedger? Ledger
-        {
-            get
-            {
-                if (StatsManager.instance == null || !StatsManager.instance.dictionaryOfDictionaries.TryGetValue(DropLedger.StatsKey, out var counts)) return null;
-                if (_ledger == null || !ReferenceEquals(counts, _ledgerCounts))
-                {
-                    _ledger = new DropLedger(counts);
-                    _ledgerCounts = counts;
-                }
-                return _ledger;
-            }
-        }
-
-        // True when this upgrade came off somebody. Using it isn't shared, this
-        // level or any later one.
+        // True when this upgrade came off somebody. Using it isn't shared.
         public static bool TakeDroppedUse(ItemUpgrade upgrade, PlayerAvatar? user)
         {
             if (upgrade.upgradeDone || !upgrade.isPlayerUpgrade || upgrade.itemToggle == null || !upgrade.itemToggle.toggleState) return false;
-            if (upgrade.itemAttributes == null || upgrade.itemAttributes.item == null) return false;
-            int viewID = upgrade.photonView != null ? upgrade.photonView.ViewID : 0;
-            if (!(Ledger?.TakeUse(upgrade.itemAttributes.item.name, viewID) ?? false)) return false;
+            if (!_dropped.Remove(upgrade.gameObject.GetInstanceID())) return false;
+
+            if (upgrade.itemAttributes != null && upgrade.itemAttributes.item != null)
+            {
+                string item = upgrade.itemAttributes.item.name;
+                _boughtBefore = (item, StatsManager.instance.itemsPurchased.GetValueOrDefault(item, 0));
+            }
 
             if (user != null && !string.IsNullOrEmpty(user.steamID) && Unshared is Dictionary<string, int> unshared)
             {
@@ -89,10 +76,34 @@ namespace SharedUpgradesPlus.Services
             return true;
         }
 
+        // Using an upgrade knocks one off the bought count, and a dropped one was
+        // never bought, so put the count back or a real one in the truck goes missing.
+        public static void AfterUse()
+        {
+            if (_boughtBefore is not (string item, int count)) return;
+            _boughtBefore = null;
+            if (count > 0) StatsManager.instance.itemsPurchased[item] = count;
+        }
+
+        // Level's ending, put the levels back. Whatever is still lying around goes with the level.
+        public static void UndoDrops()
+        {
+            if (!SemiFunc.IsMasterClientOrSingleplayer() || Unshared is not Dictionary<string, int> unshared || unshared.Count == 0) return;
+
+            foreach (var (steamID, upgradeKey, amount) in UnsharedLevels.Undo(unshared))
+            {
+                string name = upgradeKey.Substring(Upgrade.KeyPrefix.Length);
+                SharedUpgradesPlus.LogAlways($"[AprilFools] level over, {steamID} {name} {amount:+0;-0}");
+
+                if (StatsManager.instance.dictionaryOfDictionaries.TryGetValue(upgradeKey, out var levels))
+                    levels[steamID] = Math.Max(0, levels.GetValueOrDefault(steamID, 0) + amount);
+            }
+        }
+
         public static void OnLevelChange()
         {
             _lastDrop.Clear();
-            Ledger?.LevelChanged();
+            _dropped.Clear();
         }
 
         public static void OnHurt(PlayerAvatar player)
@@ -101,8 +112,8 @@ namespace SharedUpgradesPlus.Services
             if (player == null || player.deadSet || string.IsNullOrEmpty(player.steamID)) return;
 
             float now = Time.time;
-            _lastDrop.TryGetValue(player.steamID, out float last);
-            if (!UpgradeDropRules.CooledDown(now, _lastDrop.ContainsKey(player.steamID) ? last : null, PluginConfig.UpgradeDropCooldown.Value)) return;
+            float? last = _lastDrop.TryGetValue(player.steamID, out float t) ? t : null;
+            if (!UpgradeDropRules.CooledDown(now, last, PluginConfig.UpgradeDropCooldown.Value)) return;
             if (UnityEngine.Random.Range(0, 100) >= PluginConfig.UpgradeDropChance.Value) return;
 
             var levels = new Dictionary<string, int>();
@@ -113,44 +124,65 @@ namespace SharedUpgradesPlus.Services
                     levels[name] = dict.GetValueOrDefault(player.steamID, 0);
             }
 
-            string? upgrade = UpgradeDropRules.Pick(levels, player.playerHealth.health, n => UnityEngine.Random.Range(0, n));
+            string? upgrade = UpgradeDropRules.Pick(levels, n => UnityEngine.Random.Range(0, n));
             if (upgrade == null) return;
-            if (!TryFindFloor(player.transform.position, out Vector3 spot)) return;
+            if (!TryFindSpot(player, out Vector3 spot)) return;
 
-            // Set first: losing Health hurts, and that hurt mustn't drop another one.
             _lastDrop[player.steamID] = now;
 
             Item item = ItemFor(upgrade)!;
+            Quaternion facing = Quaternion.LookRotation(-Flat(player.PlayerVisionTarget.VisionTransform.forward, player.transform.forward));
             GameObject dropped = SemiFunc.IsMultiplayer()
-                ? PhotonNetwork.InstantiateRoomObject(item.prefab.ResourcePath, spot, Quaternion.identity, 0, [DropMarker, player.playerName])
-                : UnityEngine.Object.Instantiate(item.prefab.Prefab, spot, Quaternion.identity);
-            int viewID = dropped.GetComponent<PhotonView>() is PhotonView view ? view.ViewID : 0;
-
-            // Counted like an upgrade somebody bought and didn't use yet, so if
-            // nobody uses it (or it goes down a hole) the truck brings it back.
-            StatsManager.instance.itemsPurchased[item.name] = StatsManager.instance.itemsPurchased.GetValueOrDefault(item.name, 0) + 1;
-            Ledger?.Dropped(item.name, viewID);
-            if (Unshared is Dictionary<string, int> unshared)
-                UnsharedLevels.Add(unshared, player.steamID, Upgrade.KeyPrefix + upgrade, -1);
+                ? PhotonNetwork.InstantiateRoomObject(item.prefab.ResourcePath, spot, facing, 0, [DropMarker, player.playerName])
+                : UnityEngine.Object.Instantiate(item.prefab.Prefab, spot, facing);
+            _dropped.Add(dropped.GetInstanceID());
             if (!SemiFunc.IsMultiplayer() && dropped.GetComponent<ItemAttributes>() is ItemAttributes attributes)
                 DropName.Apply(attributes, player.playerName);
 
+            if (Unshared is Dictionary<string, int> unshared)
+                UnsharedLevels.Add(unshared, player.steamID, Upgrade.KeyPrefix + upgrade, -1);
+
             SharedUpgradesPlus.LogAlways($"[AprilFools] {player.playerName} dropped a {upgrade} upgrade.");
-            if (SemiFunc.IsMultiplayer())
-                PunManager.instance.GetComponent<PhotonView>().RPC("TesterUpgradeCommandRPC", RpcTarget.All, player.steamID, upgrade, -1);
-            else
-                PunManager.instance.TesterUpgradeCommandRPC(player.steamID, upgrade, -1);
+            SendLevelChange(player.steamID, upgrade, -1);
         }
 
-        // Real floor next to the player, the same check the game uses to place
-        // enemies, so it never lands over a pit. No floor nearby means no drop.
-        private static bool TryFindFloor(Vector3 near, out Vector3 spot)
+        private static void SendLevelChange(string steamID, string upgrade, int amount)
         {
+            if (SemiFunc.IsMultiplayer())
+                PunManager.instance.GetComponent<PhotonView>().RPC("TesterUpgradeCommandRPC", RpcTarget.All, steamID, upgrade, amount);
+            else
+                PunManager.instance.TesterUpgradeCommandRPC(steamID, upgrade, amount);
+        }
+
+        // Face height, a bit in front of where they're looking so they see it fall.
+        // Needs real floor under it (same check the game uses for enemy spawns) and no wall in between.
+        private static bool TryFindSpot(PlayerAvatar player, out Vector3 spot)
+        {
+            int world = LayerMask.GetMask("Default");
+            Vector3 eye = player.PlayerVisionTarget.VisionTransform.position;
+            Vector3 ahead = Flat(player.PlayerVisionTarget.VisionTransform.forward, player.transform.forward);
+
+            foreach (float distance in new[] { InFront, InFront / 2f })
+            {
+                spot = eye + ahead * distance;
+                if (Physics.Linecast(eye, spot, world)) continue;
+                if (!Physics.Raycast(spot, Vector3.down, out RaycastHit floor, 3f, world)) continue;
+                if (NavMesh.SamplePosition(floor.point, out _, 1f, -1)) return true;
+            }
+
             spot = default;
-            if (!NavMesh.SamplePosition(near, out NavMeshHit hit, 1.5f, -1)) return false;
-            if (!Physics.Raycast(hit.position + Vector3.up * 0.5f, Vector3.down, 5f, LayerMask.GetMask("Default"))) return false;
-            spot = hit.position + Vector3.up * 0.75f;
-            return true;
+            return false;
+        }
+
+        private static Vector3 Flat(Vector3 direction, Vector3 fallback)
+        {
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.01f)
+            {
+                direction = fallback;
+                direction.y = 0f;
+            }
+            return direction.normalized;
         }
 
         private static Item? ItemFor(string upgrade)

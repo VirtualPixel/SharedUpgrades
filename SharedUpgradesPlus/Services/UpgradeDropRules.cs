@@ -5,14 +5,9 @@ using System.Linq;
 
 namespace SharedUpgradesPlus.Services
 {
-    // The April Fools upgrade drop: when it's on, which upgrade comes loose, and
-    // the per-player cooldown.
+    // Rules for the April Fools drop.
     public static class UpgradeDropRules
     {
-        // Losing a Health level hurts for 20. The host's copy of a client's health
-        // can be a hit behind, so leave a lot of room.
-        public const int MinHealthToDropHealth = 60;
-
         public static bool IsOn(AprilFoolsMode mode, DateTime now) => mode switch
         {
             AprilFoolsMode.On => true,
@@ -20,13 +15,12 @@ namespace SharedUpgradesPlus.Services
             _ => now.Month == 4 && now.Day == 1
         };
 
-        // levels: the player's vanilla upgrades by RPC name ("Strength"), only
-        // the ones there's a shop item for. Null when there's nothing to lose.
-        public static string? Pick(IReadOnlyDictionary<string, int> levels, int health, Func<int, int> randomBelow)
+        // levels: the player's vanilla upgrades by RPC name ("Strength"). Never
+        // Health, losing a level of it hurts and so does giving one back.
+        public static string? Pick(IReadOnlyDictionary<string, int> levels, Func<int, int> randomBelow)
         {
             var candidates = levels
-                .Where(l => l.Value > 0)
-                .Where(l => l.Key != "Health" || health > MinHealthToDropHealth)
+                .Where(l => l.Value > 0 && l.Key != "Health")
                 .Select(l => l.Key)
                 .OrderBy(k => k, StringComparer.Ordinal)
                 .ToList();

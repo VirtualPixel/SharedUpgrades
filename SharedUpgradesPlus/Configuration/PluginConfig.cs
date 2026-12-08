@@ -139,7 +139,7 @@ namespace SharedUpgradesPlus.Configuration
                 "April Fools",
                 "UpgradeDrops",
                 AprilFoolsMode.Auto,
-                "Getting hurt can knock one of your upgrades loose. It lands next to you, whoever uses it keeps it and it isn't shared. Auto only does it on April 1st. Host's setting is the one that counts"
+                "Getting hurt can knock one of your upgrades out in front of your face. Anyone can use it and it isn't shared. Everyone gets their own back when the level ends. Auto only does it on April 1st. Host's setting is the one that counts"
             );
 
             UpgradeDropChance = config.Bind<int>(

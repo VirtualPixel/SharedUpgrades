@@ -9,6 +9,7 @@ namespace SharedUpgradesPlus.Services
     public static class SadUpgradeSound
     {
         private const float Pitch = 0.7f;
+        private const float LeadInCutoff = 0.02f;
         private static AudioClip? _reversed;
         private static bool _tried;
 
@@ -45,13 +46,21 @@ namespace SharedUpgradesPlus.Services
             var samples = new float[source.samples * source.channels];
             if (!source.GetData(samples, 0)) return null;
 
-            var flipped = new float[samples.Length];
             int channels = source.channels;
             int frames = source.samples;
-            for (int f = 0; f < frames; f++)
-                Array.Copy(samples, (frames - 1 - f) * channels, flipped, f * channels, channels);
 
-            _reversed = AudioClip.Create(source.name + " backwards", frames, channels, source.frequency, false);
+            // The original fades out slowly, backwards that's a quiet lead-in
+            // and the sound comes in late. Start where it gets loud.
+            int start = 0;
+            while (start < frames - 1 && Math.Abs(samples[(frames - 1 - start) * channels]) < LeadInCutoff)
+                start++;
+
+            int length = frames - start;
+            var flipped = new float[length * channels];
+            for (int f = 0; f < length; f++)
+                Array.Copy(samples, (frames - 1 - start - f) * channels, flipped, f * channels, channels);
+
+            _reversed = AudioClip.Create(source.name + " backwards", length, channels, source.frequency, false);
             _reversed.SetData(flipped, 0);
             return _reversed;
         }
