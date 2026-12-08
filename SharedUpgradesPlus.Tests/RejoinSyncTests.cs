@@ -6,8 +6,6 @@ namespace SharedUpgradesPlus.Tests
 {
     public class RejoinSyncTests
     {
-        // ---- team max ----
-
         static Dictionary<string, int> Levels(params (string id, int level)[] entries)
         {
             var d = new Dictionary<string, int>();
@@ -58,8 +56,6 @@ namespace SharedUpgradesPlus.Tests
             Assert.Equal(0, TeamLevels.Max(levels, present, excludeSteamID: "joiner"));
         }
 
-        // ---- not re-rolling what was already rolled ----
-
         sealed class Dice
         {
             public int Rolls;
@@ -104,8 +100,6 @@ namespace SharedUpgradesPlus.Tests
             Assert.Equal(5, LateJoinRoll.Levels(gap: 5, alreadyRolled: 3, rolls: false, dice.Roll));
             Assert.Equal(0, dice.Rolls);
         }
-
-        // ---- the memory ----
 
         [Fact]
         public void TheMemoryKeepsTheHighestTeamMaxPerPlayerAndUpgrade()

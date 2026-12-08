@@ -4,6 +4,7 @@ using SharedUpgradesPlus.Models;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace SharedUpgradesPlus.Services
 {
@@ -13,11 +14,10 @@ namespace SharedUpgradesPlus.Services
         // levels the team gained while they were away.
         public static readonly SyncMemory Memory = new();
 
-        // exact=true skips the per-level chance roll and applies the full team max.
-        // Used for the host's own catch-up on a copied save: the host is the save's
-        // reference loadout, not a teammate catching up, so it should mirror the save
-        // exactly the way a real owner-host would, not get a randomised fraction.
-        public static IEnumerator ApplyTeamSnapshot(PlayerAvatar player, string steamID, Dictionary<string, int> teamSnapshot, bool exact = false)
+        private const float CatchUpDelaySeconds = 1.5f;
+
+        // exact = no rolls, full team max. Only for the host on a copied save.
+        public static IEnumerator ApplyTeamSnapshot(PlayerAvatar player, string steamID, bool exact = false)
         {
             if (StatsManager.instance == null || PunManager.instance == null) yield break;
 
@@ -30,6 +30,12 @@ namespace SharedUpgradesPlus.Services
 
             PushLevelsTo(player, photonView);
 
+            // The Semibot adds its stats on once, a few tenths in (PlayerController
+            // and PhysGrabber LateStart). Send before that and it counts twice.
+            yield return new WaitForSeconds(CatchUpDelaySeconds);
+            if (player == null || StatsManager.instance == null) yield break;
+
+            var teamSnapshot = SnapshotService.SnapshotTeamMaxLevels(excludeSteamID: steamID, exact: exact);
             string playerName = player.playerName;
 
             int chance = ConfigService.SharedUpgradesChancePercentage();
@@ -38,6 +44,23 @@ namespace SharedUpgradesPlus.Services
             int sent = 0;
             int skipped = 0;
 
+            // Whole team mode keeps everyone in lockstep, so a joiner just catches
+            // up to the team total, no per-level dice to reconstruct.
+            bool rolls = chance < 100 && !ConfigService.IsWholeTeamChance();
+            var levels = StatsManager.instance.dictionaryOfDictionaries;
+            var unshared = UpgradeDropService.Unshared;
+
+            var plan = CatchUpPlan.For(
+                steamID,
+                teamSnapshot,
+                key => (levels.TryGetValue(key, out var upgradeDict) ? upgradeDict.GetValueOrDefault(steamID, 0) : 0) - UnsharedLevels.Of(unshared, steamID, key),
+                ConfigService.UpgradeShareLimit,
+                ConfigService.ShareRules(),
+                Memory,
+                exact,
+                rolls,
+                ConfigService.RollSharedUpgradesChance);
+
             // Late-join writes echo back into the modded upgrade detection patch
             // (PlayerUpgrade.ApplyUpgrade fires on the host when SetLevel runs).
             // Without this guard the joining player going from 0 -> teamMax would
@@ -45,73 +68,43 @@ namespace SharedUpgradesPlus.Services
             DistributionService.EnterDistributing();
             try
             {
-                foreach (var kvp in teamSnapshot)
+                foreach (CatchUpStep step in plan)
                 {
-                    int upgradeLimit = ConfigService.UpgradeShareLimit(kvp.Key);
-                    bool isVanilla = RegistryService.Instance.IsVanilla(kvp.Key);
+                    string key = step.UpgradeKey;
+                    SharedUpgradesPlus.LogVerbose($"[LateJoin]   {key}: counted={step.Level}, teamMax={step.TeamMax}, gained={step.Gained}");
 
-                    SharedUpgradesPlus.LogVerbose($"[LateJoin]   {kvp.Key}: teamMax={kvp.Value}, isVanilla={isVanilla}, limit={upgradeLimit}");
-
-                    // If modded upgrade and modded upgrades are disabled, skip it
-                    if (!isVanilla && !ConfigService.IsModdedUpgradesEnabled())
+                    if (step.Block != ShareBlock.None)
                     {
-                        SharedUpgradesPlus.LogVerbose($"[LateJoin]   {kvp.Key}: skipped (modded upgrades disabled).");
+                        SharedUpgradesPlus.LogVerbose($"[LateJoin]   {key}: skipped ({DistributionService.SkipReason(step.Block)}).");
                         skipped++;
                         continue;
                     }
-                    if (!ConfigService.IsUpgradeEnabled(kvp.Key))
+                    if (step.AtLimit)
                     {
-                        SharedUpgradesPlus.LogVerbose($"[LateJoin]   {kvp.Key}: skipped (disabled in config).");
+                        SharedUpgradesPlus.LogInfo($"[LateJoin]   {key}: {playerName} hit share limit ({ConfigService.UpgradeShareLimit(key)}), skipping.");
                         skipped++;
                         continue;
                     }
-
-                    int playerLevel = StatsManager.instance.dictionaryOfDictionaries
-                        .TryGetValue(kvp.Key, out var upgradeDict)
-                        ? upgradeDict.GetValueOrDefault(steamID, 0)
-                        : 0;
-
-                    if (upgradeLimit > 0 && upgradeLimit <= playerLevel)
+                    if (step.Gained <= 0)
                     {
-                        SharedUpgradesPlus.LogInfo($"[LateJoin]   {kvp.Key}: {playerName} hit share limit ({upgradeLimit}), skipping.");
+                        SharedUpgradesPlus.LogInfo($"[LateJoin]   {key}: nothing to hand over, skipping.");
                         skipped++;
                         continue;
                     }
 
-                    int value = kvp.Value;
-                    int difference = value - playerLevel;
-
-                    // Cap difference based on share limit
-                    if (upgradeLimit > 0)
-                        difference = Math.Min(difference, upgradeLimit - playerLevel);
-
-                    SharedUpgradesPlus.LogVerbose($"[LateJoin]   {kvp.Key}: level={playerLevel}, teamMax={kvp.Value}, diff={difference} (pre-roll)");
-
-                    int alreadyRolled = Math.Max(0, Memory.Rolled(steamID, kvp.Key) - playerLevel);
-                    if (!exact)
-                        difference = SimulateRealisticLevelling(difference, alreadyRolled);
-                    Memory.Record(steamID, kvp.Key, kvp.Value);
-                    value = playerLevel + difference;
-
-                    if (difference <= 0)
+                    int value = step.Level + step.Gained;
+                    if (RegistryService.Instance.IsVanilla(key))
                     {
-                        SharedUpgradesPlus.LogInfo($"[LateJoin]   {kvp.Key}: rolled 0 after chance simulation, skipping.");
-                        skipped++;
-                        continue;
+                        SharedUpgradesPlus.LogVerbose($"[LateJoin]   {key}: sending TesterUpgradeCommandRPC to {playerName}");
+                        photonView.RPC("TesterUpgradeCommandRPC", RpcTarget.All, steamID, new Upgrade(key).CleanName, step.Gained);
+                    }
+                    else if (!RepoLibInterop.TrySetLevel(key, steamID, value))
+                    {
+                        SharedUpgradesPlus.Logger.LogWarning($"[LateJoin]   {key}: SetLevel failed for {playerName}, falling back to UpdateStatRPC.");
+                        photonView.RPC("UpdateStatRPC", RpcTarget.All, key, steamID, value);
                     }
 
-                    if (isVanilla)
-                    {
-                        SharedUpgradesPlus.LogVerbose($"[LateJoin]   {kvp.Key}: sending TesterUpgradeCommandRPC to {playerName}");
-                        photonView.RPC("TesterUpgradeCommandRPC", RpcTarget.All, steamID, new Upgrade(kvp.Key).CleanName, difference);
-                    }
-                    else if (!RepoLibInterop.TrySetLevel(kvp.Key, steamID, value))
-                    {
-                        SharedUpgradesPlus.Logger.LogWarning($"[LateJoin]   {kvp.Key}: SetLevel failed for {playerName}, falling back to UpdateStatRPC.");
-                        photonView.RPC("UpdateStatRPC", RpcTarget.All, kvp.Key, steamID, value);
-                    }
-
-                    SharedUpgradesPlus.LogVerbose($"[LateJoin]   sent {kvp.Key} (+{difference}) to {playerName}.");
+                    SharedUpgradesPlus.LogVerbose($"[LateJoin]   sent {key} (+{step.Gained}) to {playerName}.");
                     sent++;
                 }
             }
@@ -157,20 +150,6 @@ namespace SharedUpgradesPlus.Services
                 }
             }
             SharedUpgradesPlus.LogAlways($"[LateJoin] sent {levels.Count} upgrade stat(s) to {player.playerName}.");
-        }
-
-        private static int SimulateRealisticLevelling(int value, int alreadyRolled)
-        {
-            int chance = ConfigService.SharedUpgradesChancePercentage();
-
-            // Whole team mode keeps everyone in lockstep, so a joiner just catches
-            // up to the team total - no per-level dice to reconstruct.
-            bool rolls = chance < 100 && !ConfigService.IsWholeTeamChance();
-            int result = LateJoinRoll.Levels(value, alreadyRolled, rolls, ConfigService.RollSharedUpgradesChance);
-
-            if (rolls)
-                SharedUpgradesPlus.LogVerbose($"[LateJoin] roll simulation: gap={value}, already rolled={alreadyRolled}, chance={chance}%, result={result}");
-            return result;
         }
     }
 }

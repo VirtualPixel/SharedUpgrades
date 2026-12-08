@@ -25,10 +25,17 @@ namespace SharedUpgradesPlus.Patches
         {
             __state = default;
 
-            if (!ConfigService.IsSharedUpgradesEnabled()) return;
             if (!SemiFunc.IsMasterClientOrSingleplayer()) return;
 
             PlayerAvatar? avatar = GetUpgradePlayer(__instance, out int viewID);
+            if (UpgradeDropService.TakeDroppedUse(__instance, avatar))
+            {
+                SharedUpgradesPlus.LogVerbose("[Purchase] that one got knocked off somebody, not sharing it.");
+                return;
+            }
+
+            if (!ConfigService.IsSharedUpgradesEnabled()) return;
+
             if (avatar is null)
             {
                 SharedUpgradesPlus.LogVerbose("[Purchase] upgrade interaction fired but couldn't find a player, skipping.");
@@ -63,36 +70,35 @@ namespace SharedUpgradesPlus.Patches
 
             SharedUpgradesPlus.LogVerbose($"[Purchase] checking what {__state.PlayerName} just bought (item='{__state.ItemName}')");
 
-            bool distributed = false;
-            var playerUpgrades = StatsManager.instance.dictionaryOfDictionaries.Where(key => RegistryService.Instance.IsRegistered(key.Key));
+            // REPOLib upgrades are shared by PlayerUpgradePatches when its hook is in.
+            HashSet<string> repoLibKeys = PlayerUpgradePatches.IsHooked ? RepoLibInterop.GetModdedUpgradeKeys() : [];
+            bool LeftToRepoLib(string key) => repoLibKeys.Contains(key) && !RegistryService.Instance.IsVanilla(key);
 
-            foreach (KeyValuePair<string, Dictionary<string, int>> kvp in playerUpgrades)
+            var changes = PurchaseScan.Changes(
+                StatsManager.instance.dictionaryOfDictionaries.Select(kvp => new KeyValuePair<string, int>(kvp.Key, kvp.Value.GetValueOrDefault(__state.SteamID, 0))),
+                __state.LevelsBefore,
+                RegistryService.Instance.IsRegistered,
+                LeftToRepoLib);
+
+            bool distributed = changes.Count > 0;
+            foreach (var (key, difference) in changes)
             {
-                kvp.Value.TryGetValue(__state.SteamID, out int currentValue);
-                __state.LevelsBefore.TryGetValue(kvp.Key, out int previousValue);
-
-                SharedUpgradesPlus.LogVerbose($"[Purchase]   {kvp.Key}: {previousValue} -> {currentValue}");
-
-                if (currentValue <= previousValue) continue;
-                int difference = currentValue - previousValue;
-
-                distributed = true;
-                SharedUpgradesPlus.LogAlways($"[Purchase] {__state.PlayerName} bought {kvp.Key} (+{difference}), distributing...");
+                SharedUpgradesPlus.LogAlways($"[Purchase] {__state.PlayerName} bought {key} (+{difference}), distributing...");
                 DistributionService.DistributeUpgrade(
                     context: __state,
-                    upgradeKey: kvp.Key,
+                    upgradeKey: key,
                     difference: difference
                 );
             }
 
-            SharedUpgradesPlus.LogVerbose($"[Purchase] vanilla scan done, distributed={distributed}");
+            SharedUpgradesPlus.LogVerbose($"[Purchase] scan done, distributed={distributed}");
 
             // Match the item name against registered modded upgrades to identify the purchase
             if (!distributed && __state.ItemName != null && ConfigService.IsModdedUpgradesEnabled())
             {
                 SharedUpgradesPlus.LogVerbose($"[Purchase] no vanilla upgrades changed, checking modded match for '{__state.ItemName}'");
 
-                string? matchedKey = MatchItemNameToModdedUpgrade(__state.ItemName);
+                string? matchedKey = PurchaseScan.ItemNameFallback(MatchItemNameToModdedUpgrade(__state.ItemName), LeftToRepoLib);
                 if (matchedKey != null)
                 {
                     SharedUpgradesPlus.LogInfo($"[Purchase] {__state.PlayerName} ({__state.SteamID}) bought modded {matchedKey} (+1), distributing...");

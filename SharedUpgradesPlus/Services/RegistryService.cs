@@ -25,6 +25,7 @@ namespace SharedUpgradesPlus.Services
                 moddedUpgrades[key] = new Upgrade(key);
 
             CompatibilityService.InvalidateCache();
+            ModMaxLevel.InvalidateCache();
             SharedUpgradesPlus.Logger.LogInfo($"Discovered {vanillaUpgrades.Count} vanilla and {moddedUpgrades.Count} modded upgrade(s).");
 
             if (result.Vanilla.Count > 0)

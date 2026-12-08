@@ -111,33 +111,27 @@ namespace SharedUpgradesPlus.Services
         }
 
         // How many teammates one purchase would hand a copy to, under the config as
-        // it stands. Everyone who could receive it counts, minus one for whoever
-        // ends up buying it: the shop names a single price before anyone touches
-        // the item, so it cannot know which of them that is.
+        // it stands. PriceMath.Recipients has the counting rule.
         private static int RecipientCount(string upgradeKey, int ignoreActor = 0)
         {
             if (!ConfigService.IsSharedUpgradesEnabled() || StatsManager.instance == null) return 0;
 
-            bool isVanilla = RegistryService.Instance.IsVanilla(upgradeKey);
-            if (!isVanilla && !ConfigService.IsModdedUpgradesEnabled()) return 0;
-            if (!ConfigService.IsUpgradeEnabled(upgradeKey)) return 0;
-            if (!isVanilla && CompatibilityService.IsSharedByMoreUpgrades(upgradeKey)) return 0;
-
-            int shareLimit = ConfigService.UpgradeShareLimit(upgradeKey);
-            int chance = ConfigService.SharedUpgradesChancePercentage();
             StatsManager.instance.dictionaryOfDictionaries.TryGetValue(upgradeKey, out Dictionary<string, int> levels);
 
-            int eligible = 0;
+            var playerLevels = new List<int>();
             foreach (PlayerAvatar player in SemiFunc.PlayerGetAll())
             {
                 if (player == null || string.IsNullOrEmpty(player.steamID)) continue;
                 if (ignoreActor != 0 && player.photonView != null && player.photonView.Owner?.ActorNumber == ignoreActor) continue;
 
-                int level = levels != null ? levels.GetValueOrDefault(player.steamID, 0) : 0;
-                if (PriceMath.WouldReceive(level, shareLimit, chance)) eligible++;
+                playerLevels.Add(levels != null ? levels.GetValueOrDefault(player.steamID, 0) : 0);
             }
 
-            return Mathf.Max(0, eligible - 1);
+            return PriceMath.Recipients(
+                ConfigService.ShareRules().ForPurchase(upgradeKey),
+                playerLevels,
+                ConfigService.UpgradeShareLimit(upgradeKey),
+                ConfigService.SharedUpgradesChancePercentage());
         }
 
         private static bool TryResolveUpgradeKey(ItemAttributes attributes, out string upgradeKey)

@@ -24,10 +24,8 @@ namespace SharedUpgradesPlus.Patches
             if (!NetworkCallbackService.TryPlanSync(avatar, out bool exact)) return;
 
             SharedUpgradesPlus.LogAlways($"[LateJoin] {avatar.playerName} spawned, syncing (exact={exact}).");
-            var teamSnapshot = SnapshotService.SnapshotTeamMaxLevels(excludeSteamID: avatar.steamID);
-
             NetworkCallbackService.Instance!.StartCoroutine(
-                NetworkCallbackService.Instance.LateSyncPlayer(avatar, avatar.steamID, teamSnapshot, exact));
+                NetworkCallbackService.Instance.LateSyncPlayer(avatar, avatar.steamID, exact));
         }
     }
 }

@@ -29,7 +29,14 @@ namespace SharedUpgradesPlus.Services
             if (section.EndsWith(RepoLibSectionSuffix, StringComparison.Ordinal))
                 section = section[..^RepoLibSectionSuffix.Length];
 
-            return EndsWith(Normalize(upgradeKey), Normalize(Upgrade.KeyPrefix) + Normalize(section));
+            return IdMatchesKey(section, upgradeKey);
+        }
+
+        // Is this the stat key REPOLib builds for an upgrade id? Spacing and case
+        // don't count, so "Valuable Density" and "ValuableDensity" both answer.
+        public static bool IdMatchesKey(string upgradeId, string upgradeKey)
+        {
+            return EndsWith(Normalize(upgradeKey), Normalize(Upgrade.KeyPrefix) + Normalize(upgradeId));
         }
 
         private static bool EndsWith(string haystack, string needle)

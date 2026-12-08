@@ -1,3 +1,20 @@
+## 1.7.0
+
+- **New:** April Fools upgrade drops. Getting hurt can knock one of your upgrades loose, you lose the level and it lands on the floor next to you with a sad backwards upgrade noise. Whoever uses it gets it and it never shares, even if you save it for next level or reload. Rejoining doesnt give it back either. If nobody uses it (or it goes down a hole) it shows up in the truck next level like any upgrade you didnt use. Players with the mod see whose it was, like "Bob's Strength Upgrade". Unmodded friends can still pick it up and use it, they just dont get the name or the noise. `UpgradeDrops` under `[April Fools]` is Auto so it only happens on April 1st, turn it On if you want it all year or Off to kill it. `UpgradeDropChance` and `UpgradeDropCooldown` if you want more or less of it. Never drops a Health level when it would kill you.
+- **Fixed:** Valuable Density, Object Value, Object Durability (SLRUpgradePack) and Investor (Nikki's) got multiplied by the player count since those mods already add up everyones level. They dont get shared anymore, set `AvoidTeamPooledMultiply` to false if you want them shared anyway.
+- **Fixed:** Buying a modded upgrade gave everyone else 2 levels instead of 1.
+- **Fixed:** Using an Extra Life then rejoining gave it back. Extra Life only shares when someone buys one now.
+- **Fixed:** Sharing doesnt go past SLRUpgradePack's Maximum Level anymore.
+- **Fixed:** With MoreUpgrades' Sync Host Upgrades on, a client buying that upgrade just got reset to the hosts level. The host gets a copy now so the sync hands it to everyone. Levels a mod sets on its own (the sync, Starting Amount) dont count as purchases anymore either.
+- **Fixed:** Hosting someone elses save gave the host nothing unless one of the old crew was already there, and anyone who joined before them got nothing too. The host gets the saves best levels now.
+- **Fixed:** Catching up a late joiner could double some of their stats (stamina, speed, strength) until the next level. It waits for their Semibot to finish setting up first now.
+- **Fixed:** Under 100% chance everyone the save knew got to roll again every time it was loaded.
+- **Fixed (probably):** Teammates missing their Strength on the first level after loading a save (#18). The host could set up someones grab strength before it knew who they were, and then it stayed at base for the whole level. Couldnt make it happen here so if it still does, send your log.
+- **Attention:** saves that already got the extra copies keep them. Start a new save if the numbers got silly.
+- **Removed:** Herobrine. He kept picking up the dropped upgrades.
+
+---
+
 ## 1.6.2
 
 - **Fixed:** Rejoining left you with your upgrades on paper but not on your Semibot. Health said 100 until the next level even though the host had your levels. The game only sends everyone's stats when a level ends, and skips anyone who wasnt in the room at that point, so a player who left and came back mid-run had empty stats on their own client and their avatar set itself up from nothing (max health is read once, 100 plus 20 a level). The catch-up then only sent the difference to what the host held, which for someone already level with the team is nothing at all. Late join now sends the levels the host holds to that one player first, the same way the game does it at the end of a level, then runs the catch-up as before. Host only, like everything else here. Players on other screens still see your old levels until the next level change, that part is just display.

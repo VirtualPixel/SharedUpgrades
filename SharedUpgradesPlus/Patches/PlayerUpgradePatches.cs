@@ -16,6 +16,10 @@ namespace SharedUpgradesPlus.Patches
     {
         [ThreadStatic] private static int? _stashedPrior;
 
+        // Set once both hooks are in. The ItemUpgrade hook leaves REPOLib upgrades
+        // to this one then, so a purchase is only shared once.
+        public static bool IsHooked { get; private set; }
+
         // REPOLib's PlayerUpgrade lives in an assembly we don't reference at compile
         // time, so these four go on through Harmony's manual API instead of an
         // attribute. No REPOLib means the lookups come back null and the mod runs
@@ -37,6 +41,7 @@ namespace SharedUpgradesPlus.Patches
             harmony.Patch(applyUpgrade,
                 prefix: PatchMethod(nameof(ApplyUpgradePrefix)),
                 postfix: PatchMethod(nameof(ApplyUpgradePostfix)));
+            IsHooked = true;
 
             SharedUpgradesPlus.Logger.LogInfo("Patched REPOLib PlayerUpgrade.SetLevel and ApplyUpgrade.");
         }
@@ -60,20 +65,13 @@ namespace SharedUpgradesPlus.Patches
             _stashedPrior = null;
         }
 
-        public static void ApplyUpgradePrefix(object __instance, string steamId, out int __state)
+        public static void ApplyUpgradePrefix(object __instance, string steamId, out (int Prior, bool SetHere) __state)
         {
-            if (_stashedPrior.HasValue)
-            {
-                __state = _stashedPrior.Value;
-                _stashedPrior = null;
-            }
-            else
-            {
-                __state = RepoLibInterop.ReadCurrentLevel(__instance, steamId);
-            }
+            __state = PurchaseGate.Before(_stashedPrior, () => RepoLibInterop.ReadCurrentLevel(__instance, steamId));
+            _stashedPrior = null;
         }
 
-        public static void ApplyUpgradePostfix(object __instance, string steamId, int level, int __state)
+        public static void ApplyUpgradePostfix(object __instance, string steamId, int level, (int Prior, bool SetHere) __state)
         {
             if (!ConfigService.IsSharedUpgradesEnabled()) return;
             if (!ConfigService.IsModdedUpgradesEnabled()) return;
@@ -82,10 +80,10 @@ namespace SharedUpgradesPlus.Patches
             if (RegistryService.Instance.IsVanilla(upgradeKey)) return;
             if (!ConfigService.IsUpgradeEnabled(upgradeKey)) return;
 
-            int difference = level - __state;
+            int difference = level - __state.Prior;
             PlayerAvatar player = SemiFunc.PlayerAvatarGetFromSteamID(steamId);
 
-            SharedUpgradesPlus.LogVerbose($"[Modded] {upgradeKey} ({steamId}): {__state} -> {level} (+{difference}), player={player?.playerName ?? "not found"}, distributing={DistributionService.IsDistributing}");
+            SharedUpgradesPlus.LogVerbose($"[Modded] {upgradeKey} ({steamId}): {__state.Prior} -> {level} (+{difference}), player={player?.playerName ?? "not found"}, distributing={DistributionService.IsDistributing}");
 
             // Visual effect fires on every client that sees the change, including
             // the recipients of a host-driven distribution. Matches what
@@ -97,6 +95,11 @@ namespace SharedUpgradesPlus.Patches
             if (difference <= 0) return;
             if (!SemiFunc.IsMasterClientOrSingleplayer()) return;
             if (DistributionService.IsDistributing) return;
+            if (!PurchaseGate.Counts(__state.SetHere, PurchaseGate.InPurchase))
+            {
+                SharedUpgradesPlus.LogVerbose($"[Modded] {upgradeKey}: set by a mod outside a purchase, not sharing.");
+                return;
+            }
 
             if (player == null || player.photonView == null)
             {

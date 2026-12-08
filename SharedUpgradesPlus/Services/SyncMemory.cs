@@ -18,5 +18,25 @@ namespace SharedUpgradesPlus.Services
         }
 
         public void Clear() => _rolled.Clear();
+
+        // A loaded save is everything already rolled: each player in it got their
+        // chance at the save's best level back when it happened. The save leaves
+        // out zeros, so anyone in any upgrade or in its name list counts for all of them.
+        public void RecordSave(IReadOnlyDictionary<string, Dictionary<string, int>> stats, Func<string, bool> isRegistered, IEnumerable<string>? names = null)
+        {
+            var inSave = new HashSet<string>(names ?? []);
+            foreach (var stat in stats)
+            {
+                if (isRegistered(stat.Key)) inSave.UnionWith(stat.Value.Keys);
+            }
+
+            foreach (var stat in stats)
+            {
+                if (!isRegistered(stat.Key) || stat.Value.Count == 0) continue;
+                int max = 0;
+                foreach (int level in stat.Value.Values) max = Math.Max(max, level);
+                foreach (string steamID in inSave) Record(steamID, stat.Key, max);
+            }
+        }
     }
 }

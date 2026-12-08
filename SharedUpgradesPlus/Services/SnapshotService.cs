@@ -33,17 +33,19 @@ namespace SharedUpgradesPlus.Services
             return false;
         }
 
-        public static Dictionary<string, int> SnapshotTeamMaxLevels(string? excludeSteamID = null)
+        public static Dictionary<string, int> SnapshotTeamMaxLevels(string? excludeSteamID = null, bool exact = false)
         {
             Dictionary<string, int> result = [];
             if (StatsManager.instance is null) return result;
 
             var present = PresentSteamIDs();
+            var unshared = UpgradeDropService.Unshared;
 
             foreach (var kvp in StatsManager.instance.dictionaryOfDictionaries
                 .Where(k => RegistryService.Instance.IsRegistered(k.Key)))
             {
-                result[kvp.Key] = TeamLevels.Max(kvp.Value, present, excludeSteamID);
+                var levels = UnsharedLevels.WithoutThem(kvp.Value, kvp.Key, unshared);
+                result[kvp.Key] = TeamLevels.ForCatchUp(levels, present, excludeSteamID, exact);
             }
 
             SharedUpgradesPlus.LogVerbose($"[Snapshot] Team snapshot (exclude={excludeSteamID ?? "none"}): {result.Count} upgrade(s).");

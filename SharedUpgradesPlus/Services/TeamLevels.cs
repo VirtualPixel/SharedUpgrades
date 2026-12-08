@@ -21,5 +21,10 @@ namespace SharedUpgradesPlus.Services
             }
             return max;
         }
+
+        // A host on a copied save mirrors the whole save, so nobody has to be in
+        // the room for it to count. Everyone else only catches up to who's here.
+        public static int ForCatchUp(IReadOnlyDictionary<string, int> levels, ISet<string>? present, string? excludeSteamID, bool exact) =>
+            Max(levels, exact ? null : present, excludeSteamID);
     }
 }

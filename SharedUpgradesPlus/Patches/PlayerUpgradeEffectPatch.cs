@@ -10,6 +10,9 @@ namespace SharedUpgradesPlus.Patches
         [HarmonyPostfix]
         public static void Postfix(string _steamID, string upgradeName, int upgradeNum, PhotonMessageInfo _info)
         {
+            // The game ignores this RPC from anyone but the host, so do we.
+            if (SemiFunc.IsMultiplayer() && _info.Sender != PhotonNetwork.MasterClient) return;
+
             bool isHealth = upgradeName == "Health";
             PlayerAvatar playerAvatar = SemiFunc.PlayerAvatarGetFromSteamID(_steamID);
 
@@ -20,6 +23,12 @@ namespace SharedUpgradesPlus.Patches
             }
 
             SharedUpgradesPlus.LogVerbose($"[Effects] {playerAvatar.playerName} got {upgradeName} x{upgradeNum} (local={playerAvatar.isLocal})");
+
+            if (upgradeNum < 0)
+            {
+                SadUpgradeSound.Play(playerAvatar);
+                return;
+            }
 
             if (ConfigService.IsShareNotificationEnabled())
                 EffectsService.PlayShareEffect(playerAvatar);

@@ -1,6 +1,7 @@
 using Photon.Pun;
 using SharedUpgradesPlus.Models;
 using System;
+using System.Collections.Generic;
 
 namespace SharedUpgradesPlus.Services
 {
@@ -27,37 +28,35 @@ namespace SharedUpgradesPlus.Services
             }
 
             bool isVanilla = RegistryService.Instance.IsVanilla(upgradeKey);
-            if (!isVanilla && !ConfigService.IsModdedUpgradesEnabled())
-            {
-                SharedUpgradesPlus.LogInfo($"[Distribute] {upgradeKey} is modded and modded upgrades are off, skipping.");
-                return;
-            }
-            if (!ConfigService.IsUpgradeEnabled(upgradeKey))
-            {
-                SharedUpgradesPlus.LogInfo($"[Distribute] {upgradeKey} is disabled in config, skipping.");
-                return;
-            }
-            if (!isVanilla && CompatibilityService.IsSharedByMoreUpgrades(upgradeKey))
-            {
-                SharedUpgradesPlus.LogInfo($"[Distribute] {upgradeKey}: MoreUpgrades already team-shares it, skipping to avoid a double apply.");
-                return;
-            }
-
             string? upgradeSuffix = isVanilla ? new Upgrade(upgradeKey).CleanName : null;
-            var allPlayers = SemiFunc.PlayerGetAll();
             int chance = ConfigService.SharedUpgradesChancePercentage();
             bool wholeTeam = ConfigService.IsWholeTeamChance();
 
-            SharedUpgradesPlus.LogVerbose($"[Distribute] {upgradeKey} (+{difference}): {allPlayers.Count} player(s), limit={upgradeLimit}, chance={chance}%, mode={(wholeTeam ? "whole team" : "each player")}");
+            var plan = PurchasePlan.For(
+                upgradeKey,
+                ConfigService.ShareRules(),
+                Teammates(context, upgradeKey),
+                upgradeLimit,
+                wholeTeam,
+                ConfigService.RollSharedUpgradesChance,
+                syncedFromHost: CompatibilityService.IsSyncedFromHost(upgradeKey) ? player => player.isLocal : null);
 
-            // One roll for the whole share, not one per teammate. The buyer keeps their
-            // own purchase even when it fails, so the heal still has to run before we bail.
-            if (wholeTeam && !ConfigService.RollSharedUpgradesChance())
+            if (plan.Block != ShareBlock.None)
+            {
+                SharedUpgradesPlus.LogInfo($"[Distribute] {upgradeKey}: {SkipReason(plan.Block)}, skipping.");
+                return;
+            }
+
+            // The buyer keeps their own purchase even when the team roll fails, so
+            // the heal still has to run before we bail.
+            if (plan.TeamRollFailed)
             {
                 SharedUpgradesPlus.LogAlways($"[Distribute] {upgradeKey}: team roll failed ({chance}%), nobody receives it.");
                 HealBuyer(context, upgradeKey, difference);
                 return;
             }
+
+            SharedUpgradesPlus.LogVerbose($"[Distribute] {upgradeKey} (+{difference}): {plan.Teammates.Count} teammate(s), limit={upgradeLimit}, chance={chance}%, mode={(wholeTeam ? "whole team" : "each player")}");
 
             EnterDistributing();
             int sent = 0;
@@ -65,34 +64,25 @@ namespace SharedUpgradesPlus.Services
 
             try
             {
-                foreach (PlayerAvatar player in allPlayers)
+                foreach (var (player, playerLevel, outcome) in plan.Teammates)
                 {
-                    if (player == null || player.photonView == null) continue;
-                    if (player.photonView.ViewID == context.ViewID) continue;
-
-                    string steamID = player.steamID;
-                    if (string.IsNullOrEmpty(steamID)) continue;
-
-                    int playerLevel = 0;
-                    if (StatsManager.instance.dictionaryOfDictionaries.TryGetValue(upgradeKey, out var upgradeDict))
-                        upgradeDict.TryGetValue(steamID, out playerLevel);
-
                     SharedUpgradesPlus.LogVerbose($"[Distribute]   {player.playerName}: level={playerLevel}, limit={upgradeLimit}");
 
-                    if (upgradeLimit > 0 && upgradeLimit <= playerLevel)
+                    if (outcome == ShareOutcome.AtLimit)
                     {
                         SharedUpgradesPlus.LogInfo($"[Distribute]   {player.playerName} hit share limit ({upgradeLimit}), skipping.");
                         skipped++;
                         continue;
                     }
 
-                    if (!wholeTeam && !ConfigService.RollSharedUpgradesChance())
+                    if (outcome == ShareOutcome.RollFailed)
                     {
                         SharedUpgradesPlus.LogInfo($"[Distribute]   {player.playerName} roll failed ({chance}%), skipping.");
                         skipped++;
                         continue;
                     }
 
+                    string steamID = player.steamID;
                     int newLevel = playerLevel + difference;
                     SharedUpgradesPlus.LogAlways($"[Distribute]   {player.playerName}: {playerLevel} -> {newLevel} (+{difference})");
 
@@ -124,6 +114,31 @@ namespace SharedUpgradesPlus.Services
             // Only buyer should get the heal, not everyone getting distributed to
             HealBuyer(context, upgradeKey, difference);
         }
+
+        // Everyone in the room but the buyer, with their level in this upgrade.
+        private static IEnumerable<(PlayerAvatar Teammate, int Level)> Teammates(UpgradeContext context, string upgradeKey)
+        {
+            StatsManager.instance.dictionaryOfDictionaries.TryGetValue(upgradeKey, out var levels);
+
+            foreach (PlayerAvatar player in SemiFunc.PlayerGetAll())
+            {
+                if (player == null || player.photonView == null) continue;
+                if (player.photonView.ViewID == context.ViewID) continue;
+                if (string.IsNullOrEmpty(player.steamID)) continue;
+
+                yield return (player, levels != null ? levels.GetValueOrDefault(player.steamID, 0) : 0);
+            }
+        }
+
+        internal static string SkipReason(ShareBlock block) => block switch
+        {
+            ShareBlock.ModdedOff => "modded and modded upgrades are off",
+            ShareBlock.Disabled => "disabled in config",
+            ShareBlock.TeamPooled => "its mod already adds up every player's level",
+            ShareBlock.SharedByMoreUpgrades => "MoreUpgrades already team-shares it",
+            ShareBlock.Spent => "it gets used up, catching up would refill it",
+            _ => "not shared"
+        };
 
         // Heal the buyer of a health upgrade to match their new max health
         private static void HealBuyer(UpgradeContext context, string upgradeKey, int difference)

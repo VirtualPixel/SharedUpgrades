@@ -25,6 +25,23 @@ namespace SharedUpgradesPlus.Services
             return PluginConfig.AvoidMoreUpgradesDoubleShare.Value;
         }
 
+        public static bool IsAvoidTeamPooledMultiplyEnabled()
+        {
+            return PluginConfig.AvoidTeamPooledMultiply.Value;
+        }
+
+        // Built per call so REPOConfig changes apply right away.
+        public static ShareRules ShareRules()
+        {
+            return new ShareRules(
+                isVanilla: RegistryService.Instance.IsVanilla,
+                moddedEnabled: IsModdedUpgradesEnabled(),
+                isUpgradeEnabled: IsUpgradeEnabled,
+                isTeamPooled: CompatibilityService.IsTeamPooled,
+                isSharedByMoreUpgrades: CompatibilityService.IsSharedByMoreUpgrades,
+                isSpent: CompatibilityService.IsSpent);
+        }
+
         public static bool IsPriceScalingEnabled()
         {
             return PluginConfig.ScalePriceWithSharing.Value;
@@ -88,9 +105,8 @@ namespace SharedUpgradesPlus.Services
 
         public static int UpgradeShareLimit(string upgradeKey)
         {
-            if (limitSliders.TryGetValue(upgradeKey, out var limit))
-                return limit.Value;
-            return 0;
+            int configured = limitSliders.TryGetValue(upgradeKey, out var limit) ? limit.Value : 0;
+            return ModMaxLevel.Combine(configured, ModMaxLevel.For(upgradeKey));
         }
 
         public static void LoadModsIntoConfig()
@@ -119,7 +135,7 @@ namespace SharedUpgradesPlus.Services
                     upgrade.CleanName + " Share Limit",
                     0,
                     new ConfigDescription(
-                        "Others won't receive this upgrade past this level (0 = unlimited)",
+                        "Others won't receive this upgrade past this level (0 = unlimited). Also stops at the upgrade's own max level if its mod has one",
                         new AcceptableValueRange<int>(0, 100)
                     )
                 );

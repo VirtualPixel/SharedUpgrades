@@ -13,6 +13,7 @@ namespace SharedUpgradesPlus.Patches
         public static void Postfix(StatsManager __instance)
         {
             SharedUpgradesPlus.LogVerbose("StatsManager.Start: initial discovery.");
+            UpgradeDropService.RegisterStats(__instance);
             RefreshRegistry(__instance);
 
             if (_callbackService == null)
@@ -71,6 +72,7 @@ namespace SharedUpgradesPlus.Patches
             SharedUpgradesPlus.LogVerbose("StatsManager.LoadGame: re-discovering after save load.");
             StatsManagerPatch.RefreshRegistry(__instance);
             SyncService.Memory.Clear();
+            SyncService.Memory.RecordSave(__instance.dictionaryOfDictionaries, RegistryService.Instance.IsRegistered, __instance.playerNames.Keys);
             NetworkCallbackService.Instance?.QueueSaveCatchUp();
         }
     }

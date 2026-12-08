@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace SharedUpgradesPlus.Services
 {
@@ -25,6 +26,22 @@ namespace SharedUpgradesPlus.Services
         {
             if (sharePercent <= 0) return false;
             return shareLimit <= 0 || currentLevel < shareLimit;
+        }
+
+        // How many teammates one purchase would hand a copy to. Everyone who could
+        // receive it counts, minus one for whoever ends up buying it: the shop
+        // names a single price before anyone touches the item, so it can't know
+        // which of them that is. An upgrade that isn't shared has no copies.
+        public static int Recipients(ShareBlock block, IEnumerable<int> playerLevels, int shareLimit, int sharePercent)
+        {
+            if (block != ShareBlock.None) return 0;
+
+            int eligible = 0;
+            foreach (int level in playerLevels)
+            {
+                if (WouldReceive(level, shareLimit, sharePercent)) eligible++;
+            }
+            return Math.Max(0, eligible - 1);
         }
     }
 }

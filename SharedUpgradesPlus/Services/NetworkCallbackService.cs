@@ -105,9 +105,9 @@ namespace SharedUpgradesPlus.Services
             return Instance._queue.TryPlan(owner.ActorNumber, hasAnyLevel, avatar.photonView.IsMine, out exact);
         }
 
-        public IEnumerator LateSyncPlayer(PlayerAvatar avatar, string steamID, Dictionary<string, int> teamSnapshot, bool exact)
+        public IEnumerator LateSyncPlayer(PlayerAvatar avatar, string steamID, bool exact)
         {
-            yield return SyncService.ApplyTeamSnapshot(avatar, steamID, teamSnapshot, exact);
+            yield return SyncService.ApplyTeamSnapshot(avatar, steamID, exact);
         }
 
         private void Awake()

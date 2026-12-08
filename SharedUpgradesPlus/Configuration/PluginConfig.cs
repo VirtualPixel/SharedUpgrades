@@ -9,6 +9,13 @@ namespace SharedUpgradesPlus.Configuration
         Verbose = 2
     }
 
+    public enum AprilFoolsMode
+    {
+        Auto,
+        On,
+        Off
+    }
+
     internal static class PluginConfig
     {
         public const string ChanceEachPlayer = "Each player";
@@ -20,11 +27,15 @@ namespace SharedUpgradesPlus.Configuration
         public static ConfigEntry<bool> EnableLateJoinSync = null!;
         public static ConfigEntry<bool> EnableModdedUpgrades = null!;
         public static ConfigEntry<bool> AvoidMoreUpgradesDoubleShare = null!;
+        public static ConfigEntry<bool> AvoidTeamPooledMultiply = null!;
         public static ConfigEntry<bool> ScalePriceWithSharing = null!;
         public static ConfigEntry<int> PricePerExtraCopy = null!;
         public static ConfigEntry<bool> EnableSharedUpgradeHeal = null!;
         public static ConfigEntry<bool> EnableShareNotification = null!;
         public static ConfigEntry<VerbosityLevel> LoggingLevel = null!;
+        public static ConfigEntry<AprilFoolsMode> UpgradeDrops = null!;
+        public static ConfigEntry<int> UpgradeDropChance = null!;
+        public static ConfigEntry<int> UpgradeDropCooldown = null!;
         public static ConfigFile? ConfigFile;
 
         public static void Init(ConfigFile config)
@@ -76,7 +87,14 @@ namespace SharedUpgradesPlus.Configuration
                 "General",
                 "AvoidMoreUpgradesDoubleShare",
                 true,
-                "When MoreUpgrades is set to team-share one of its own upgrades (its per-upgrade 'Allow Team Upgrades' or 'Sync Host Upgrades' toggles), skip sharing that upgrade here so the team doesn't get it twice"
+                "When MoreUpgrades hands one of its upgrades to the whole team itself (its per-upgrade 'Allow Team Upgrades' toggle), skip sharing that upgrade here so the team doesn't get it twice"
+            );
+
+            AvoidTeamPooledMultiply = config.Bind<bool>(
+                "General",
+                "AvoidTeamPooledMultiply",
+                true,
+                "Don't share upgrades that already add up every player's level for the whole team (SLRUpgradePack's Valuable Density, Object Value and Object Durability, Nikki's Investor), sharing those multiplies them by the player count"
             );
 
             ScalePriceWithSharing = config.Bind<bool>(
@@ -115,6 +133,27 @@ namespace SharedUpgradesPlus.Configuration
                 "LogLevel",
                 VerbosityLevel.Off,
                 "Off: key events only (sync start/result, purchases). Debug: per-player distribution results and skips. Verbose: full trace of every step."
+            );
+
+            UpgradeDrops = config.Bind<AprilFoolsMode>(
+                "April Fools",
+                "UpgradeDrops",
+                AprilFoolsMode.Auto,
+                "Getting hurt can knock one of your upgrades loose. It lands next to you, whoever uses it keeps it and it isn't shared. Auto only does it on April 1st. Host's setting is the one that counts"
+            );
+
+            UpgradeDropChance = config.Bind<int>(
+                "April Fools",
+                "UpgradeDropChance",
+                20,
+                new ConfigDescription("Percent chance a hit knocks an upgrade loose", new AcceptableValueRange<int>(0, 100))
+            );
+
+            UpgradeDropCooldown = config.Bind<int>(
+                "April Fools",
+                "UpgradeDropCooldown",
+                90,
+                new ConfigDescription("Seconds before the same player can lose another one", new AcceptableValueRange<int>(10, 600))
             );
         }
     }

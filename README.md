@@ -17,8 +17,9 @@ Share upgrades with your whole team in R.E.P.O.
 - **Per-upgrade toggle.** Enable or disable sharing individually for each upgrade type in the config file.
 - **Late join sync.** Players joining mid-run or between runs (with ReturnToLobby) receive the team's upgrades automatically. Loading a save catches up anyone the save file has nothing for, which is what keeps a lobby return from leaving people behind.
 - **Price scaling.** Optional, off by default. One purchase kits out the team, so the shop can charge for the copies. See `ScalePriceWithSharing` below.
-- **Vanilla and modded upgrade support.** Works with MoreUpgrades and other upgrade mods out of the box.
+- **Vanilla and modded upgrade support.** Works with MoreUpgrades and other upgrade mods out of the box. Upgrades that already pool across the team (SLRUpgradePack's Valuable Density and friends, Nikki's Investor) are left alone so they don't stack once per player.
 - **Auto-discovery.** Picks up new upgrades automatically, won't break when R.E.P.O. ships new ones.
+- **April Fools upgrade drops.** On April 1st, getting hurt can knock one of your upgrades loose onto the floor. Whoever uses it gets it, and it's never shared. Unused ones come back in the truck next level.
 
 ## Config
 
@@ -31,7 +32,8 @@ Share upgrades with your whole team in R.E.P.O.
 | SharedUpgradesChanceMode | `Each player` | Roll the share chance per teammate, or `Whole team` to roll once per purchase so the whole team gets the upgrade or nobody does |
 | LateJoinSync | `true` | Sync upgrades to players who join mid-run, and to anyone a loaded save has nothing for |
 | EnableModdedUpgrades | `true` | Sync upgrades added by other mods |
-| AvoidMoreUpgradesDoubleShare | `true` | When MoreUpgrades is set to team-share one of its own upgrades, leave that one to it instead of sharing it a second time |
+| AvoidMoreUpgradesDoubleShare | `true` | When MoreUpgrades hands one of its upgrades to the whole team itself (`Allow Team Upgrades`), leave that one to it instead of sharing it a second time |
+| AvoidTeamPooledMultiply | `true` | Don't share upgrades whose mod already adds up every player's level into one team effect (SLRUpgradePack's Valuable Density, Object Value, Object Durability, Nikki's Investor). Sharing those multiplies them by the player count |
 | ScalePriceWithSharing | `false` | Charge for the copies: an upgrade in the shop costs more the more teammates it would go out to |
 | PricePerExtraCopy | `100` | Percent of the base price added per teammate who would receive the upgrade, 0 to 300. Only used when `ScalePriceWithSharing` is on |
 | LogLevel | `Off` | How much goes in the log: key events only, per-player results (`Debug`), or the full trace (`Verbose`) |
@@ -48,7 +50,15 @@ Share upgrades with your whole team in R.E.P.O.
 | Setting | Default | Description |
 |---|---|---|
 | [Upgrade Name] | `true` | Enable sharing for this upgrade |
-| [Upgrade Name] Share Limit | `0` | Others won't receive this upgrade past this level (0 = unlimited) |
+| [Upgrade Name] Share Limit | `0` | Others won't receive this upgrade past this level (0 = unlimited). Also stops at the upgrade's own max level if its mod has one (SLRUpgradePack's Maximum Level) |
+
+**April Fools**
+
+| Setting | Default | Description |
+|---|---|---|
+| UpgradeDrops | `Auto` | Getting hurt can knock an upgrade loose. `Auto` only does it on April 1st, `On` does it all year. Host's setting is the one that counts |
+| UpgradeDropChance | `20` | Percent chance a hit knocks an upgrade loose |
+| UpgradeDropCooldown | `90` | Seconds before the same player can lose another one |
 
 Supports **REPOConfig** for live in-game config changes without restarting.
 
