@@ -18,6 +18,14 @@ namespace SharedUpgradesPlus.Services
             return (int)Math.Ceiling(scaled);
         }
 
+        // Anything under the old shelf price is the shopkeeper's discount, so the
+        // new shelf price gets the same cut.
+        public static int Reprice(int current, int oldShelf, int newShelf)
+        {
+            if (oldShelf <= 0 || current >= oldShelf) return newShelf;
+            return (newShelf * current + oldShelf - 1) / oldShelf;
+        }
+
         // Whether a teammate sitting at this level would receive the upgrade.
         // The share chance is read as a gate rather than rolled: the shop has to
         // name one price before anyone rolls anything, so a chance under 100 counts

@@ -27,6 +27,18 @@ namespace SharedUpgradesPlus.Tests
             Assert.Equal(basePrice, PriceMath.Scale(basePrice, percent, recipients));
         }
 
+        // The shopkeeper knocks money off the item itself, so a re-price has to
+        // carry that over to the new shelf price.
+        [Theory]
+        [InlineData(16, 40, 30, 12)]  // 60% off stays 60% off when somebody leaves
+        [InlineData(16, 40, 50, 20)]  // and when somebody joins
+        [InlineData(0, 40, 30, 0)]    // free stays free
+        [InlineData(40, 40, 30, 30)]  // no discount, just the new price
+        public void RepriceKeepsTheShopkeeperDiscount(int current, int oldShelf, int newShelf, int expected)
+        {
+            Assert.Equal(expected, PriceMath.Reprice(current, oldShelf, newShelf));
+        }
+
         [Theory]
         [InlineData(0, 0, 100)]    // no limit set
         [InlineData(2, 3, 100)]    // under the limit

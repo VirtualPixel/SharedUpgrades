@@ -10,11 +10,12 @@ namespace SharedUpgradesPlus.Services
     // Everything here is a no-op unless the config asks for it.
     public static class PricingService
     {
-        private sealed class PricedUpgrade(ItemAttributes attributes, string upgradeKey, int basePrice)
+        private sealed class PricedUpgrade(ItemAttributes attributes, string upgradeKey, int basePrice, int shelfPrice)
         {
             public ItemAttributes Attributes { get; } = attributes;
             public string UpgradeKey { get; } = upgradeKey;
             public int BasePrice { get; } = basePrice;
+            public int ShelfPrice { get; set; } = shelfPrice;
         }
 
         // The applier component on a vanilla upgrade item is the only thing that
@@ -71,9 +72,8 @@ namespace SharedUpgradesPlus.Services
             }
 
             int basePrice = (int)vanillaPrice;
-            _priced.Add(new PricedUpgrade(attributes, upgradeKey, basePrice));
-
             int scaled = PriceMath.Scale(basePrice, ConfigService.PricePerExtraCopyPercentage(), RecipientCount(upgradeKey));
+            _priced.Add(new PricedUpgrade(attributes, upgradeKey, basePrice, scaled));
             SharedUpgradesPlus.LogInfo($"[Price] {upgradeKey}: {basePrice}K -> {scaled}K");
             return scaled;
         }
@@ -88,6 +88,7 @@ namespace SharedUpgradesPlus.Services
             if (!SemiFunc.IsMasterClientOrSingleplayer() || !SemiFunc.RunIsShop()) return;
 
             int percent = ConfigService.PricePerExtraCopyPercentage();
+            bool changed = false;
 
             for (int i = _priced.Count - 1; i >= 0; i--)
             {
@@ -99,15 +100,21 @@ namespace SharedUpgradesPlus.Services
                     continue;
                 }
 
-                int value = PriceMath.Scale(priced.BasePrice, percent, RecipientCount(priced.UpgradeKey, ignoreActor));
+                int shelf = PriceMath.Scale(priced.BasePrice, percent, RecipientCount(priced.UpgradeKey, ignoreActor));
+                int value = PriceMath.Reprice(attributes.value, priced.ShelfPrice, shelf);
+                priced.ShelfPrice = shelf;
                 if (value == attributes.value) continue;
 
                 SharedUpgradesPlus.LogAlways($"[Price] roster changed, {priced.UpgradeKey}: {attributes.value}K -> {value}K");
                 attributes.value = value;
+                changed = true;
 
                 if (GameManager.Multiplayer() && attributes.photonView != null && attributes.photonView.ViewID != 0)
                     attributes.photonView.RPC("GetValueRPC", RpcTarget.Others, value);
             }
+
+            // The cart total is a stored sum, it doesn't notice on its own.
+            if (changed) SemiFunc.ShopUpdateCost();
         }
 
         // How many teammates one purchase would hand a copy to, under the config as

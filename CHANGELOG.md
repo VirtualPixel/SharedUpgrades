@@ -1,3 +1,9 @@
+## 1.7.1
+
+- **Fixed:** With `ScalePriceWithSharing` on, someone joining or leaving while you were in the shop threw away the shopkeepers discount and left the cart total on the old price.
+
+---
+
 ## 1.7.0
 
 - **New:** April Fools upgrade drops. Getting hurt can knock one of your upgrades out in front of your face, with the upgrade glitch and a sad backwards upgrade noise. Anyone can grab it and use it, it doesnt share. When the level ends it all goes back, you get yours back and whoever used it loses it, so nobody actually comes out ahead (or behind). Players with the mod see whose it was, like "Bob's Strength Upgrade". Unmodded friends can still pick it up and use it, they just dont get the name or the noise. `UpgradeDrops` under `[April Fools]` is Auto so it only happens on April 1st, turn it On if you want it all year or Off to kill it. `UpgradeDropChance` and `UpgradeDropCooldown` if you want more or less of it. Health never drops.
